@@ -637,8 +637,8 @@ export default {
       const outlineId = this.selectedJu || this.selectedJie || this.selectedZhang || this.selectedPian || ''
       const params = {
         ...baseParams,
-        fileKu: {
-          ku: outlineId ? 'kb__gov_15th_fyp__matches' : '',
+        important_file: {
+          file: outlineId ? 'kb__gov_15th_fyp__matches' : '',
           id: outlineId
         }
       }

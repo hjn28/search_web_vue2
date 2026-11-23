@@ -43,7 +43,7 @@
                 <el-tag size="mini" class="task-tag task-tag--type" :class="taskTypeTagClass(item)">{{ taskTypeText(item) }}</el-tag>
               </td>
               <td>{{ item.time }}</td>
-              <td>{{ item.endTime || '---' }}</td>
+              <td>{{ item.endTime || item.qdNeedObj.time }}</td>
               <td>
                 <el-tag v-show="item.status === '0'" size="mini" class="task-tag task-tag--status-running">处理中</el-tag>
                 <el-tag v-show="item.status === '1'" size="mini" class="task-tag task-tag--status-done">已完成</el-tag>

@@ -46,7 +46,8 @@ const API = {
   // ========== 文件处理 ==========
   file: {
     toHtml: '/voice/uploadFlieToHtml',
-    uploadTask: '/task/uploadFile'
+    uploadTask: '/task/uploadFile',
+    uploadStudy: '/task/uploadStudyFile'
   },
 
   // ========== 汇总要点 / 摘要 ==========

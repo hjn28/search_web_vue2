@@ -1048,3 +1048,15 @@
 - 处理状态：已完成
 - 执行说明：已定位并修复。原因：上传文件时把去掉扩展名的文件名存入文件库 files，warehouseFiles 汇总后由 mergedFuzzyWords 追加进模糊词，FilterConditions 将其作为 semiFuzzyWordInput 传入 SearchHelper.buildSearchParams → theme，同时 fuzzyWords 的 watch 也把 theme 写入 taskAiParams。修复：mergedFuzzyWords 不再合并 warehouseFiles（只保留模板叶子节点/分类体系输入框）；warehouseFiles 仅用于操作历史「入库=…」展示；顺带把 FilterConditions.emitTaskAiObjParams 的 data_base 改为映射未命中时透传选中值，与 buildSearchParams 保持一致；同步更新《目录模板与分类体系逻辑说明.md》中入库文件名参与检索的描述。eslint 通过。
 - 代码变更：src/views/adviceSearch/components/AdviceClusterLeft.vue、src/views/adviceSearch/components/FilterConditions.vue、目录模板与分类体系逻辑说明.md
+### 17:27:03
+- 原始提示词：上传分类学习资料调用新的接口task/uploadStudyFile，form-data方式传递的参数，有两个一个是file，另一个是构建分析的分类体系中的值，参数是words；这个上传分类学习资料按钮需要加禁用标识，当构建分析的分类体系中有值才高亮；当点击上传分类学习资料的时候调用接口，禁用输入框和开始检索重置按钮；等待接口返回数据后取消禁用；上传成功后，这个按钮的宽度空间展示文件名，超出宽度隐藏，一上去显示全称，可以点x进行关闭，同时study_content对应的值就是空的；点击开始检索的时候，新增study_content参数，传递的值是接口返回的内容；
+- 接收时间：2026-11-19 17:27:03
+- 处理状态：已完成
+- 执行说明：已完成。① 新增接口 `task/uploadStudyFile`（config + api/login），form-data 传 `file` 与 `words`（words 取 `mergedFuzzyWords`，即模板叶子节点或分类体系文本框内容）；② “上传分类学习资料”按钮在分类体系为空时禁用（灰态），上传期间显示“上传中...”并禁用分类体系输入框与底部“重置 / 开始检索”，接口返回（成功或失败）后恢复；③ 上传成功后按钮原宽度（110px）改为文件名展示，超宽省略、悬浮 title 显示全称，点 × 清空文件名与 `studyContent` 并恢复按钮；④ 开始检索时在检索参数中新增 `study_content`，值为接口返回内容（兼容字符串 / content 等字段包装），未上传或关闭后为空字符串；⑤ 同步更新《目录模板与分类体系逻辑说明.md》。eslint 通过。
+- 代码变更：src/api/config.js、src/api/login.js、src/views/adviceSearch/components/AdviceClusterLeft.vue、目录模板与分类体系逻辑说明.md
+
+## 2026-11-23
+### 10:56:53
+- 原始提示词：right右侧选择文件的时候，超过3000个要提醒，您选择的超过3000条，暂不支持；对于点击生成报告的时候，需要在qdNeeds中新增时间字段，分几种情况，生成汇总要点有目录的时候，一条耗时是3s，无目录的时候一条是4s；生成报告有目录的时候，一条耗时是5s，无目录的时候一条是6s；折算成的字段是展示时分秒；
+- 接收时间：2026-11-23 10:56:53
+- 处理状态：处理中

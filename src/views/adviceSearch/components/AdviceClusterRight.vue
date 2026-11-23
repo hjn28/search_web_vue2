@@ -218,6 +218,9 @@ const taskStatus = { running: '0' }
 /** 接口返回码 */
 const apiCode = { ok: 0, conflict: 999 }
 
+/** 单次任务最多支持处理的记录数 */
+const maxTaskRecordCount = 3000
+
 /** 预览弹窗的文档类型 */
 const previewType = { pdf: 'pdf', docx: 'docx' }
 
@@ -412,6 +415,11 @@ export default {
 
     /* ==================== 子组件事件 → store ==================== */
     onUpdateSelectedIds(ids) {
+      if (ids.length > maxTaskRecordCount) {
+        this.showAlert('您选择的超过3000条，暂不支持')
+        this.$store.commit('adviceCluster/SET_SELECTED_IDS', [...this.selectedIds])
+        return
+      }
       this.$store.commit('adviceCluster/SET_SELECTED_IDS', ids)
     },
     onUpdatePagination(pagination) {
@@ -491,8 +499,7 @@ export default {
 
     /* ==================== 行选择（全选/重置） ==================== */
     selectAllRows() {
-      this.$store.commit(
-        'adviceCluster/SET_SELECTED_IDS',
+      this.onUpdateSelectedIds(
         this.tableData.filter(item => !item.disabled && item.id).map(item => item.id)
       )
     },
@@ -614,8 +621,8 @@ export default {
       const zhaiyaoType = summaryZhaiyaoTypeMap[option] || ''
       const word = Array.from(new Set(TreeHelper.collectLeafNames(tree)))
       const qdNeedObj = tree.length
-        ? { words: word, tree, zhaiyao_type: zhaiyaoType }
-        : { words: word, zhaiyao_type: zhaiyaoType }
+        ? { words: word, tree, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 3) }
+        : { words: word, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 4) }
 
       this.addHistory('分类要点汇总', '使用模板目录结构提交分类要点汇总生成')
       taskQuery(this.userId)
@@ -646,7 +653,9 @@ export default {
      */
     submitReportGenerate(option, payload, tree, selected) {
       const words = TreeHelper.collectNodeNames(tree)
-      const qdNeedObj = tree.length ? { words, tree } : { words }
+      const qdNeedObj = tree.length
+        ? { words, tree, time: this.estimateTaskTime(selected.length, 5) }
+        : { words, time: this.estimateTaskTime(selected.length, 6) }
       const extraParam = this.buildUnitParam(option, payload)
       const presetSubtopics = ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
       const reportType = reportAiTypeMap[option] || defaultReportAiType
@@ -680,9 +689,10 @@ export default {
     },
     /** 从任务队列继续生成分析报告（type '2'）：数据源为已取回的任务结果 */
     submitTaskReportGenerate(option, payload, tree) {
+      const recordCount = this.jljgzsData.length
       const qdNeedObj = tree.length
-        ? { words: TreeHelper.collectNodeNames(tree), tree }
-        : { words: this.lastReportWords }
+        ? { words: TreeHelper.collectNodeNames(tree), tree, time: this.estimateTaskTime(recordCount, 5) }
+        : { words: this.lastReportWords, time: this.estimateTaskTime(recordCount, 6) }
       const extraParam = this.buildUnitParam(option, payload)
       const presetSubtopics = ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
       const reportType = reportAiTypeMap[option] || defaultReportAiType
@@ -712,6 +722,13 @@ export default {
             .catch(() => this.showAlert('分析报告生成失败'))
         })
         .catch(() => {})
+    },
+    estimateTaskTime(recordCount, secondsPerRecord) {
+      const totalSeconds = Math.max(0, recordCount * secondsPerRecord)
+      const hours = Math.floor(totalSeconds / 3600)
+      const minutes = Math.floor((totalSeconds % 3600) / 60)
+      const seconds = totalSeconds % 60
+      return `${hours}时${minutes}分${seconds}秒`
     },
     /**
      * 报告附加参数：

@@ -510,7 +510,7 @@ class DataExporter {
       if (typeof addHistory === 'function') addHistory('导出分析报告', `导出节点${renderNodes.length}条，图表${chartCount}个`)
       if (typeof showAlert === 'function') {
         setTimeout(() => {
-          showAlert('导出成功！请在 Word 中右键点击目录并选择“更新域”，即可生成页码并支持点击跳转。')
+          showAlert('导出成功！')
         }, 500)
       }
     } catch (e) {

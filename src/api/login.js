@@ -53,6 +53,13 @@ export const uploadTaskFile = (data) =>
   httpPost({ url: API.file.uploadTask, data })
 
 /**
+ * 上传分类学习资料（form-data）
+ * @param {FormData} data { file, words }
+ */
+export const uploadStudyFile = (data) =>
+  httpPost({ url: API.file.uploadStudy, data })
+
+/**
  * 保存资料库（创建文件库记录）
  * @param {Object} data { fileName, indexName, userId }
  */

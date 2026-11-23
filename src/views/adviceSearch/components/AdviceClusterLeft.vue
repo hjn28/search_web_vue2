@@ -35,7 +35,19 @@
             <div class="section-actions section-actions-compact">
               <button class="btn btn-outline btn-sm" @click="openWordTemplateModal">上传分类模板</button>
               <button class="btn btn-outline btn-sm" @click="assistExpanded = !assistExpanded">辅助分类构建</button>
-              <button class="btn btn-outline btn-sm" @click="pickWarehouseFiles">上传分类学习资料</button>
+              <!-- 分类体系有值才可上传；上传成功后原按钮宽度内展示文件名 -->
+              <button
+                v-if="!studyFileName"
+                class="btn btn-outline btn-sm study-upload-btn"
+                :disabled="!canUploadStudy || studyUploading"
+                @click="pickStudyFile"
+              >
+                {{ studyUploading ? '上传中...' : '上传分类学习资料' }}
+              </button>
+              <div v-else class="study-file-chip" :title="studyFileName">
+                <span class="study-file-name">{{ studyFileName }}</span>
+                <button type="button" class="study-file-close" title="关闭" @click.stop="clearStudyFile">×</button>
+              </div>
               <!-- 修改：拆分固定文本与滚动文本 -->
               <button class="btn btn-outline btn-sm marquee-btn" @click="importantFileUpload">
                 <span class="marquee-fixed">重要文件 | </span>
@@ -70,6 +82,7 @@
                   v-model="filterSemiFuzzyWord"
                   class="optional-select dual-text-input category-template-input"
                   placeholder=""
+                  :disabled="studyUploading"
                 />
                 <div v-if="!filterSemiFuzzyWord" class="category-template-hint">
                   <div>1. 单层分类可直接输入此框。</div>
@@ -135,9 +148,12 @@
 
       <!-- ---- 固定底部操作栏 ---- -->
       <div class="left-fixed-footer">
-        <button class="btn btn-outline btn-sm left-fixed-btn" @click="resetAllFilters">重置</button>
-        <button class="btn btn-sm left-fixed-btn" @click="searchWithFilters">开始检索</button>
+        <button class="btn btn-outline btn-sm left-fixed-btn" :disabled="studyUploading" @click="resetAllFilters">重置</button>
+        <button class="btn btn-sm left-fixed-btn" :disabled="studyUploading" @click="searchWithFilters">开始检索</button>
       </div>
+
+      <!-- 分类学习资料文件选择 -->
+      <input ref="studyFileInput" type="file" class="hidden-file-input" @change="onStudyFileChange" />
 
       <mask-editor
         v-model="editor.value"
@@ -186,7 +202,7 @@
 /**
  * AdviceClusterLeft - 左侧面板（检索条件的输入与组织）
  */
-import { searchZF, uploadTaskFile, saveDatabase, getSourceList } from '../../../api/login'
+import { searchZF, uploadTaskFile, uploadStudyFile, saveDatabase, getSourceList } from '../../../api/login'
 import { getUserId } from '../../../utils/session'
 import SearchHelper from '../../../utils/classes/SearchHelper'
 import TreeHelper from '../../../utils/classes/TreeHelper'
@@ -259,6 +275,11 @@ export default {
       // [{ id, name, indexName, files: string[] }]
       fileLibraries: [],
       activeLibraryId: '',
+
+      /* ---- 分类学习资料：上传成功后按钮区域展示文件名，接口返回内容随检索提交 ---- */
+      studyFileName: '',
+      studyContent: '',
+      studyUploading: false,
 
       /* ---- 放大编辑弹窗：field 标识回写目标，避免用标题字符串做路由 ---- */
       editor: { visible: false, field: '', value: '', title: '', placeholder: '' },
@@ -351,6 +372,15 @@ export default {
 
     canExpand() {
       return !!this.keywordInput.trim()
+    },
+
+    /** 构建分析的分类体系的纯文本值：上传学习资料时的 words 参数 */
+    studyWords() {
+      return String(this.mergedFuzzyWords || '').trim()
+    },
+    /** 分类体系为空时不可上传分类学习资料 */
+    canUploadStudy() {
+      return !!this.studyWords
     }
   },
   watch: {
@@ -471,7 +501,11 @@ export default {
 
     /* ==================== 检索聚类（FilterConditions 组装参数） ==================== */
     runClusterSearch({ params, historyText }) {
-      this.$store.dispatch('adviceCluster/fetchClusterResults', { params, historyText })
+      // 开始检索时附加分类学习资料内容（未上传/已关闭时为空字符串）
+      this.$store.dispatch('adviceCluster/fetchClusterResults', {
+        params: { ...params, study_content: this.studyContent || '' },
+        historyText
+      })
     },
     /** FilterConditions 自身重置后的联动：清空辅助分类勾选与分类体系 */
     resetLeftFilters() {
@@ -543,6 +577,79 @@ export default {
     showExpandResults() {
       if (!this.expandResults.length) return
       this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.expand)
+    },
+
+    /* ==================== 分类学习资料 ==================== */
+    /** 打开分类学习资料选择框（分类体系为空时不可上传） */
+    pickStudyFile() {
+      if (this.studyUploading) return
+      if (!this.canUploadStudy) {
+        this.showAlert('请先填写构建分析的分类体系后再上传分类学习资料')
+        return
+      }
+      const input = this.$refs.studyFileInput
+      if (!input) return
+      input.value = ''
+      input.click()
+    },
+    onStudyFileChange(event) {
+      const files = event && event.target && event.target.files
+      if (files && files.length) this.submitStudyFile(files[0])
+      if (event && event.target) event.target.value = ''
+    },
+    /**
+     * 上传分类学习资料：form-data 传 file（文件流）与 words（分类体系内容）。
+     * 上传期间禁用分类体系输入框与底部「重置 / 开始检索」，接口返回后恢复。
+     * 成功后按钮区域展示文件名；接口返回的内容在开始检索时作为 study_content 提交。
+     */
+    submitStudyFile(file) {
+      const words = this.studyWords
+      if (!words) {
+        this.showAlert('请先填写构建分析的分类体系后再上传分类学习资料')
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('words', words)
+
+      this.studyUploading = true
+      uploadStudyFile(formData)
+        .then(res => {
+          if (!this.isApiSuccess(res)) {
+            this.showAlert(this.getApiMessage(res, '分类学习资料上传失败，请重试'))
+            return
+          }
+          this.studyFileName = String((file && file.name) || '').trim() || '分类学习资料'
+          this.studyContent = this.extractStudyContent(res)
+          this.addHistory('上传分类学习资料', `文件：${this.studyFileName}`)
+          this.$message && this.$message.success('分类学习资料上传成功')
+        })
+        .catch(() => {
+          this.showAlert('分类学习资料上传失败，请重试')
+        })
+        .finally(() => {
+          this.studyUploading = false
+        })
+    },
+    /** 从接口响应中提取学习内容（study_content），兼容字符串与常见字段包装 */
+    extractStudyContent(res) {
+      const pick = value => {
+        if (typeof value === 'string') return value
+        if (!value || typeof value !== 'object') return ''
+        const keys = ['study_content', 'studyContent', 'content', 'text', 'words']
+        for (const key of keys) {
+          if (typeof value[key] === 'string' && value[key].trim()) return value[key]
+        }
+        if (value.data !== undefined) return pick(value.data)
+        return ''
+      }
+      return pick(res)
+    },
+    /** 点击 x 关闭已上传的学习资料：清空文件名与学习内容，按钮恢复原样 */
+    clearStudyFile() {
+      this.studyFileName = ''
+      this.studyContent = ''
     },
 
     /* ==================== 分析材料入库区（文件库） ==================== */
@@ -638,6 +745,8 @@ export default {
               }
               this.addHistory('添加文件库', `文件库：${name}`)
               this.$message && this.$message.success('文件库添加成功')
+              // 调用getSourceList刷新来源库列表，避免新库未返回时就被选中导致检索报错
+              this.fetchSources()
             })
             .catch(() => {
               this.showAlert('文件库添加失败，请重试')
@@ -844,6 +953,55 @@ export default {
 }
 .section-actions-compact > *:last-child {
   margin-right: 0;
+}
+
+/* 分类学习资料：上传按钮与文件名展示共用同一宽度 */
+.study-upload-btn {
+  width: 110px;
+  box-sizing: border-box;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.study-file-chip {
+  display: inline-flex;
+  align-items: center;
+  width: 110px;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--primary-red);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--primary-red);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.study-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-file-close {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #999;
+  font-size: 14px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.study-file-close:hover {
+  color: var(--primary-red);
 }
 
 /* 构建分析分类体系：输入与分类选择 */
