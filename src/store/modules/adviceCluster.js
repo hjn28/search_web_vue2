@@ -176,7 +176,7 @@ export default {
     },
     /** 记录当前结果集的来源库（与结果列表同一次检索写入） */
     SET_RESULT_DATA_BASE(state, dataBase) {
-      state.resultDataBase = dataBase || 'jianyi'
+      state.resultDataBase = (Array.isArray(dataBase) ? dataBase[0] : dataBase) || ''
     },
     SET_VIEW_MODE(state, mode) {
       state.viewMode = mode || VIEW_MODE.table
@@ -353,7 +353,10 @@ export default {
           commit('SET_TABLE_DATA', rows)
           commit('SET_PAGINATION', { page: 1, total: rows.length })
           // 来源库随结果一起落地：有结果才更新，避免仅切换库类型（未检索）就改变结果列展示
-          if (rows.length) commit('SET_RESULT_DATA_BASE', params && params.data_base)
+          if (rows.length) {
+            const resultDataBase = res && res.data && res.data.data_base
+            commit('SET_RESULT_DATA_BASE', resultDataBase || (params && params.data_base))
+          }
         })
         .catch(() => {
           // 接口异常时清空列表，右侧以「暂无数据」呈现，hasSearched 已置位

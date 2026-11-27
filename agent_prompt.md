@@ -1060,3 +1060,29 @@
 - 原始提示词：right右侧选择文件的时候，超过3000个要提醒，您选择的超过3000条，暂不支持；对于点击生成报告的时候，需要在qdNeeds中新增时间字段，分几种情况，生成汇总要点有目录的时候，一条耗时是3s，无目录的时候一条是4s；生成报告有目录的时候，一条耗时是5s，无目录的时候一条是6s；折算成的字段是展示时分秒；
 - 接收时间：2026-11-23 10:56:53
 - 处理状态：处理中
+
+## 2026-11-25
+### 17:26:19
+- 原始提示词：再点击输出列表的时候，首先需要判断开始检索产生的结果中，data下会有一个参数值data_base的数组，直接判断data_base[0]是否等于jianyi，条件满足的时候，在点击输出列表的时候，需要去调用一个新的接口task/searchDbInformation，传递的参数是一个数组；包含的多个对象{'session':'14-4','ids:[deputyTd]}是按照届次区分开的，取得值是数据中的deputyId；这些数据都是来源于选中的数据；接口返回的结果就是取data.items里面包含的数据 [     {"session": "14-4", "deputies": [       {"deputyId": "101", "name": "张三", "delegation": "北京团", "position": "局长"},       {"deputyId": "102", "name": "李四", "delegation": "上海团", "position": "主任"}     ]},     {"session": "14-3", "deputies": …（截断）
+- 接收时间：2026-11-25 17:26:19
+- 处理状态：处理中
+
+## 2026-11-26
+### 17:43:02
+- 原始提示词：以下是三个接口： 重要文件点击打开的重要文件，点击上传文件，调用的接口是task/saveVitalFile，post请求，form-data方式，参数是file 对应的file文件，userId，fileName；这三个参数；对应的数据列表的接口是task/getVitalfile，get请求；渲染列表数据；点击详情是调用的task/result/这个接口； 一进来页面需要调用getVitalFile来获取文件，取第一个文件名，作文重要文件后边展示的，如果接口无数据，那么只展示重要文件；
+- 接收时间：2026-11-26 17:43:02
+- 处理状态：处理中
+
+## 2026-11-27
+### 10:27:24
+- 原始提示词：[openImportantFile](file:///d%3A/CSC/RD/search_web/src/views/adviceSearch/components/AdviceClusterLeft.vue#L865) 以这个点击之后，执行的逻辑都罗列一下
+- 接收时间：2026-11-27 10:27:24
+- 处理状态：处理中
+### 10:33:45
+- 原始提示词：点击详情发送的接口请求呢，调用getFile接口，传入的参数是result
+- 接收时间：2026-11-27 10:33:45
+- 处理状态：处理中
+### 11:08:14
+- 原始提示词：状态样式参照 TaskQueueModel.vue文件中的 <td>                 <el-tag v-show="item.status === '0'" size="mini" class="task-tag task-tag--status-running">处理中</el-tag>                 <el-tag v-show="item.status === '1'" size="mini" class="task-tag task-tag--status-done">完成</el-tag>                 <el-tag v-show="item.status === '2'" size="mini" class="task-tag task-tag--status-failed">失败</el-tag>               </td>样式，来加上央视
+- 接收时间：2026-11-27 11:08:14
+- 处理状态：处理中

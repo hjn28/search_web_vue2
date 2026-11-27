@@ -638,7 +638,7 @@ export default {
       const params = {
         ...baseParams,
         important_file: {
-          file: outlineId ? 'kb__gov_15th_fyp__matches' : '',
+          file: outlineId ? 'ceshi' : '',
           id: outlineId
         }
       }

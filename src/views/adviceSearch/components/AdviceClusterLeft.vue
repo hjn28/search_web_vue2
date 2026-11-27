@@ -50,14 +50,17 @@
               </div>
               <!-- 修改：拆分固定文本与滚动文本 -->
               <button class="btn btn-outline btn-sm marquee-btn" @click="importantFileUpload">
-                <span class="marquee-fixed">重要文件 | </span>
-                <div class="marquee-wrap">
-                  <div class="marquee-content">
-                    <span class="marquee-text">2026年政府工作报告</span>
-                    <!-- 复制一份文本，用来实现无缝衔接 -->
-                    <span class="marquee-text">2026年政府工作报告</span>
+                <span class="marquee-fixed">重要文件</span>
+                <template v-if="importantFiles.length">
+                  <span class="marquee-fixed"> | </span>
+                  <div class="marquee-wrap" :title="importantFiles[0].name">
+                    <div class="marquee-content">
+                      <span class="marquee-text">{{ importantFiles[0].name }}</span>
+                      <!-- 复制一份文本，用来实现无缝衔接 -->
+                      <span class="marquee-text">{{ importantFiles[0].name }}</span>
+                    </div>
                   </div>
-                </div>
+                </template>
               </button>
             </div>
           </div>
@@ -169,7 +172,9 @@
       <div v-if="importantModalVisible" class="important-file-modal" role="dialog" aria-modal="true" aria-label="重要文件">
         <div class="important-file-header">
           <div class="important-file-title">重要文件</div>
-          <button class="btn btn-outline btn-sm" @click="pickImportantFiles">上传文件</button>
+          <button class="btn btn-outline btn-sm" :disabled="importantUploading" @click="pickImportantFiles">
+            {{ importantUploading ? '上传中...' : '上传文件' }}
+          </button>
           <button class="important-file-close" title="关闭" @click="closeImportantFiles">×</button>
         </div>
         <div class="important-file-body">
@@ -178,9 +183,33 @@
               <el-table-column type="index" label="序号" width="64" align="center"></el-table-column>
               <el-table-column prop="name" label="文件名称" min-width="220" show-overflow-tooltip></el-table-column>
               <el-table-column prop="submitTime" label="提交时间" min-width="150" align="center"></el-table-column>
+              <el-table-column label="状态" min-width="150" align="center">
+                <template slot-scope="{ row }">
+                  <el-tag
+                    v-if="row.status === '已完成'"
+                    size="mini"
+                    class="important-tag important-tag--status-done"
+                  >已完成</el-tag>
+                  <el-tag
+                    v-else-if="row.status === '处理中'"
+                    size="mini"
+                    class="important-tag important-tag--status-running"
+                  >处理中</el-tag>
+                  <el-tag
+                    v-else-if="row.status === '失败'"
+                    size="mini"
+                    class="important-tag important-tag--status-failed"
+                  >失败</el-tag>
+                  <el-tag
+                    v-else
+                    size="mini"
+                    class="important-tag important-tag--status-unknown"
+                  >未知</el-tag>
+                </template>
+              </el-table-column>
               <el-table-column label="操作" width="90" align="center">
                 <template slot-scope="{ row }">
-                  <button class="important-open-btn" @click="openImportantFile(row)">打开</button>
+                  <button class="important-open-btn" @click="openImportantFile(row)">详情</button>
                 </template>
               </el-table-column>
             </el-table>
@@ -190,7 +219,6 @@
           ref="importantFileInput"
           class="hidden-file-input"
           type="file"
-          multiple
           @change="onImportantFileChange"
         />
       </div>
@@ -203,6 +231,7 @@
  * AdviceClusterLeft - 左侧面板（检索条件的输入与组织）
  */
 import { searchZF, uploadTaskFile, uploadStudyFile, saveDatabase, getSourceList } from '../../../api/login'
+import { saveVitalFile, getVitalFile } from '../../../api/zytask'
 import { getUserId } from '../../../utils/session'
 import SearchHelper from '../../../utils/classes/SearchHelper'
 import TreeHelper from '../../../utils/classes/TreeHelper'
@@ -286,9 +315,8 @@ export default {
 
       /* ---- 重要文件 ---- */
       importantModalVisible: false,
-      importantFiles: [
-        { id: 'important_default', name: '2026年政府工作报告', submitTime: '2026-03-01 09:00:00', file: null }
-      ],
+      importantFiles: [],
+      importantUploading: false,
       importantSelectedFile: null,
       importantFileContent: '',
       importantContentLoading: false
@@ -414,6 +442,7 @@ export default {
   mounted() {
     this.userId = getUserId()
     this.fetchSources()
+    this.fetchImportantFiles()
   },
   methods: {
     showAlert(message) {
@@ -774,6 +803,7 @@ export default {
       this.closeImportantFileDetail()
     },
     pickImportantFiles() {
+      if (this.importantUploading) return
       const input = this.$refs.importantFileInput
       if (!input) return
       input.value = ''
@@ -781,26 +811,87 @@ export default {
     },
     onImportantFileChange(event) {
       const files = event && event.target && event.target.files
-      if (!files || !files.length) return
-      Array.prototype.forEach.call(files, file => {
-        const exists = this.importantFiles.some(item => item.name === file.name)
-        if (exists) {
-          this.showAlert(`已存在同名重要文件：${file.name}`)
-          return
-        }
-        this.importantFiles.unshift({
-          id: `important_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          name: file.name,
-          submitTime: this.formatImportantSubmitTime(new Date()),
-          file
+      if (files && files.length) this.uploadImportantFiles(files)
+      event.target.value = ''
+    },
+    uploadImportantFiles(files) {
+      const userId = this.resolveUserId()
+      if (!userId) {
+        this.showAlert('无法获取用户信息，请重新登录后重试')
+        return
+      }
+
+      this.importantUploading = true
+      const uploads = Array.prototype.map.call(files, file => {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('userId', userId)
+        formData.append('fileName', file.name)
+        return saveVitalFile(formData).then(res => {
+          if (!this.isApiSuccess(res)) {
+            throw new Error(this.getApiMessage(res, `重要文件上传失败：${file.name}`))
+          }
         })
       })
-      event.target.value = ''
-      this.$message && this.$message.success('重要文件上传成功')
+
+      Promise.all(uploads)
+        .then(() => {
+          this.$message && this.$message.success('重要文件上传成功')
+          return this.fetchImportantFiles()
+        })
+        .catch(error => {
+          this.showAlert((error && error.message) || '重要文件上传失败，请重试')
+        })
+        .finally(() => {
+          this.importantUploading = false
+        })
     },
-    formatImportantSubmitTime(date) {
-      const pad = value => String(value).padStart(2, '0')
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    fetchImportantFiles() {
+      const userId = this.resolveUserId()
+      if (!userId) return Promise.resolve()
+      return getVitalFile(userId)
+        .then(res => {
+          const hasStatus = res && (
+            res.code !== undefined ||
+            res.success !== undefined ||
+            res.result !== undefined
+          )
+          if (hasStatus && !this.isApiSuccess(res)) {
+            this.showAlert(this.getApiMessage(res, '重要文件列表获取失败，请重试'))
+            return
+          }
+          this.importantFiles = this.extractImportantFileRows(res).map((row, index) => {
+            const name = String(row.arg || row.file_name || row.name || '').trim()
+            const statusMap = {
+              1: '已完成',
+              2: '处理中',
+              3: '处理中',
+              4: '失败'
+            }
+            return {
+              ...row,
+              id: row.id || '',
+              taskId: row.id || '',
+              name,
+              submitTime: row.time || '',
+              status: statusMap[row.type] || '未知'
+            }
+          }).filter(file => file.name)
+        })
+        .catch(() => {
+          this.showAlert('重要文件列表获取失败，请重试')
+        })
+    },
+    extractImportantFileRows(res) {
+      const unwrap = value => {
+        if (Array.isArray(value)) return value
+        if (!value || typeof value !== 'object') return []
+        for (const key of ['list', 'records', 'rows', 'items']) {
+          if (Array.isArray(value[key])) return value[key]
+        }
+        return value.data !== undefined ? unwrap(value.data) : []
+      }
+      return unwrap(res && res.data !== undefined ? res.data : res)
     },
     openImportantFile(file) {
       this.$store.commit('adviceCluster/SET_IMPORTANT_FILE', file)
@@ -1222,6 +1313,31 @@ export default {
 }
 .important-open-btn:hover {
   text-decoration: underline;
+}
+:deep(.important-tag) {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+:deep(.important-tag--status-running) {
+  color: #9a5d00;
+  background-color: #fff6e6;
+  border-color: #f3d59f;
+}
+:deep(.important-tag--status-done) {
+  color: #2f6b3b;
+  background-color: #eef8f1;
+  border-color: #bfdcc8;
+}
+:deep(.important-tag--status-failed) {
+  color: #c9190b;
+  background-color: #fdeceb;
+  border-color: #f0bbb6;
+}
+:deep(.important-tag--status-unknown) {
+  color: #606266;
+  background-color: #f4f4f5;
+  border-color: #d3d4d6;
 }
 .important-empty-content {
   color: #999;

@@ -96,12 +96,17 @@ const API = {
     add: '/task/addTask',
     user: '/task/user',
     result: '/task/result',
-    // ⚠️ delete 是 JS 保留字，但作为属性名访问是合法的（ES5+）
-    delete: '/task/deleteTask',
+    saveVitalFile: '/task/saveVitalFile',
+    getVitalFile: '/task/getVitalFile',
+    getTree: '/task/getTree',
+    file: '/task/file',
+    // 是 JS 保留字，但作为属性名访问是合法的（ES5+）
+    deleteTask: '/task/deleteTask',
     updateResult: '/task/updateResult',
     getNewResult: '/task/getNewResult',
     getSource: '/task/getSource',
-    saveDatabase: '/task/saveDatabase'
+    saveDatabase: '/task/saveDatabase',
+    searchDbInformation: '/task/searchDbInformation'
   }
 }
 

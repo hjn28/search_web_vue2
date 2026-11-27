@@ -46,7 +46,7 @@
               <td>{{ item.endTime || item.qdNeedObj.time }}</td>
               <td>
                 <el-tag v-show="item.status === '0'" size="mini" class="task-tag task-tag--status-running">处理中</el-tag>
-                <el-tag v-show="item.status === '1'" size="mini" class="task-tag task-tag--status-done">已完成</el-tag>
+                <el-tag v-show="item.status === '1'" size="mini" class="task-tag task-tag--status-done">完成</el-tag>
                 <el-tag v-show="item.status === '2'" size="mini" class="task-tag task-tag--status-failed">失败</el-tag>
               </td>
               <td class="task-action-cell">

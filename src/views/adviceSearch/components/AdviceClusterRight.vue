@@ -173,8 +173,7 @@
 import VueOfficeDocx from '@vue-office/docx'
 import { saveAs } from 'file-saver'
 import '@vue-office/docx/lib/index.css'
-import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult } from '../../../api/zytask'
-import { uploadFlieToHtml } from '../../../api/login'
+import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult, searchDbInformation, getFile } from '../../../api/zytask'
 import ClusterResultTable from './ClusterResultTable.vue'
 import ExpandResultsView from './ExpandResultsView.vue'
 import SummaryReportView from '../report/SummaryReportView.vue'
@@ -389,20 +388,24 @@ export default {
       })
     },
     loadImportantFile(file) {
-      this.importantContentLoading = false
-      if (!file || !file.file) {
+      const result = file && file.result
+      if (result === undefined || result === null || result === '') {
+        this.importantContentLoading = false
         this.$store.commit('adviceCluster/SET_IMPORTANT_FILE_HTML', '<div class="important-empty-content">暂无可展示的文件正文，请上传对应文件后查看。</div>')
         return
       }
-      const formData = new FormData()
-      formData.append('file', file.file)
       this.importantContentLoading = true
-      uploadFlieToHtml(formData)
+      getFile(result)
         .then(res => {
-          const content = res && res.data !== undefined ? res.data : res
-          let html = ''
-          if (typeof content === 'string') html = content
-          else if (content && typeof content === 'object') html = String(content.html || content.content || content.data || '')
+          const hasStatus = res && (
+            res.code !== undefined ||
+            res.success !== undefined ||
+            typeof res.result === 'number'
+          )
+          if (hasStatus && res.code !== 0 && res.success !== true && res.result !== 0) {
+            throw new Error((res && (res.message || res.msg)) || '文件内容加载失败')
+          }
+          const html = this.extractImportantFileContent(res.data !== undefined ? res.data : res)
           this.$store.commit('adviceCluster/SET_IMPORTANT_FILE_HTML', html || '<div class="important-empty-content">暂无可展示的文件正文</div>')
         })
         .catch(() => {
@@ -411,6 +414,14 @@ export default {
         .finally(() => {
           this.importantContentLoading = false
         })
+    },
+    extractImportantFileContent(value) {
+      if (typeof value === 'string') return value
+      if (!value || typeof value !== 'object') return ''
+      for (const key of ['html', 'content', 'result', 'text']) {
+        if (typeof value[key] === 'string' && value[key]) return value[key]
+      }
+      return value.data !== undefined ? this.extractImportantFileContent(value.data) : ''
     },
 
     /* ==================== 子组件事件 → store ==================== */
@@ -747,20 +758,67 @@ export default {
     },
 
     /* ==================== 输出列表 CSV ==================== */
-    outputRepresentatives() {
+    async outputRepresentatives() {
       const selected = this.selectedRows
       if (!selected.length) {
         this.showAlert('请先勾选要输出的列表记录')
         return
       }
-      DataExporter.exportExcel(
-        selected,
-        '列表信息',
-        ['建议编号', '标题', '届次', '代表', '代表团', '承办单位信息'],
-        r => [r.id, r.title, r.session, r.representative, r.delegation, r.cbxx],
-        { widths: [90, 320, 90, 90, 90, 360], alignments: ['center', 'left', 'center', 'center', 'center', 'left'] }
-      )
-      this.addHistory('输出列表', `导出列表记录${selected.length}条`)
+      const isSuggestionDatabase = this.resultDataBase === 'jianyi'
+      let positions = new Map()
+
+      try {
+        if (isSuggestionDatabase) {
+          const sessions = new Map()
+          selected.forEach(row => {
+            if (row.session == null || row.deputyId == null) return
+            const session = String(row.session)
+            const deputyId = String(row.deputyId)
+            if (!sessions.has(session)) sessions.set(session, new Set())
+            sessions.get(session).add(deputyId)
+          })
+          const requestData = Array.from(sessions, ([session, ids]) => ({ session, ids: Array.from(ids) }))
+
+          if (requestData.length) {
+            const res = await searchDbInformation(requestData)
+            const items = res && res.data && res.data.items
+            if (!Array.isArray(items)) throw new Error('Invalid representative information response')
+            items.forEach(item => {
+              const session = String(item && item.session != null ? item.session : '')
+              ;(Array.isArray(item && item.deputies) ? item.deputies : []).forEach(deputy => {
+                if (!deputy || deputy.deputyId == null) return
+                positions.set(JSON.stringify([session, String(deputy.deputyId)]), deputy.position || '')
+              })
+            })
+          }
+        }
+
+        const headers = ['建议编号', '标题', '届次', '代表', '代表团', '承办单位信息']
+        const widths = [90, 320, 90, 90, 90, 360]
+        const alignments = ['center', 'left', 'center', 'center', 'center', 'left']
+        if (isSuggestionDatabase) {
+          headers.push('领衔职务')
+          widths.push(320)
+          alignments.push('center')
+        }
+
+        await DataExporter.exportExcel(
+          selected,
+          '列表信息',
+          headers,
+          r => {
+            const values = [r.id, r.title, r.session, r.representative, r.delegation, r.cbxx]
+            if (isSuggestionDatabase) {
+              values.push(positions.get(JSON.stringify([String(r.session), String(r.deputyId)])) || '')
+            }
+            return values
+          },
+          { widths, alignments }
+        )
+        this.addHistory('输出列表', `导出列表记录${selected.length}条`)
+      } catch (_) {
+        this.showAlert(isSuggestionDatabase ? '代表职务信息获取或导出失败，请重试' : '列表导出失败，请重试')
+      }
     },
 
     /* ==================== 任务队列 ==================== */

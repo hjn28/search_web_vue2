@@ -38,11 +38,37 @@ export const taskIdQuery = (taskId) =>
   httpGet({ url: API.task.result, params: { taskId } })
 
 /**
+ * 上传重要文件（form-data）
+ * @param {FormData} data { file, userId, fileName }
+ */
+export const saveVitalFile = (data) =>
+  httpPost({ url: API.task.saveVitalFile, data })
+
+/**
+ * 查询用户的重要文件
+ * @param {string} userId
+ */
+export const getVitalFile = (userId) =>
+  httpGet({ url: API.task.getVitalFile, params: { userId } })
+/**
+ * 根据id获取任务树
+ * @param {string} userId
+ */
+export const getTree = (fileId) =>
+  httpGet({ url: API.task.getTree, params: { fileId } })
+/**
+ * 根据result获取任务文件
+ * @param {string} result
+ */
+export const getFile = (result) =>
+  httpGet({ url: API.task.file, params: { fileId: result } })
+
+/**
  * 批量删除指定 ID 的任务
  * @param {string[]} data 任务 ID 数组
  */
 export const deleteIds = (data) =>
-  httpPost({ url: API.task.delete, data })
+  httpPost({ url: API.task.deleteTask, data })
 
 /**
  * 更新任务结果
@@ -57,3 +83,10 @@ export const updateResult = (data) =>
  */
 export const getNewResult = (taskId) =>
   httpGet({ url: API.task.getNewResult, params: { taskId } })
+
+/**
+ * 按届次批量查询代表信息
+ * @param {Array<{session: string, ids: string[]}>} data
+ */
+export const searchDbInformation = (data) =>
+  httpPost({ url: API.task.searchDbInformation, data })
