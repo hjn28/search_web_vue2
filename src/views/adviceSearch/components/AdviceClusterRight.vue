@@ -54,6 +54,7 @@
     <!-- ---- 主面板 ---- -->
     <div class="panel result-panel">
       <div class="result-header">
+        <button class="btn btn-outline btn-sm" @click="dailyProposals">每日建议情况</button>
         <button class="btn btn-outline btn-sm" @click="previewFlowChart">流程图预览</button>
         <button class="btn btn-outline btn-sm" @click="previewManual">使用手册预览</button>
       </div>
@@ -143,6 +144,8 @@
           <div class="important-file-right-title">{{ importantFile && importantFile.name }}</div>
           <div v-loading="importantContentLoading" class="important-file-right-content" v-html="importantFileHtml"></div>
         </div>
+        <!-- 每日建议情况（建议专报） -->
+        <DailyProposals v-else-if="viewMode === viewModeEnum.dailyProposals" />
         <DetailView v-else :detail="detail" @back="backToTable" />
       </div>
     </div>
@@ -178,6 +181,7 @@ import ClusterResultTable from './ClusterResultTable.vue'
 import ExpandResultsView from './ExpandResultsView.vue'
 import SummaryReportView from '../report/SummaryReportView.vue'
 import OverviewReportView from '../report/OverviewReportView.vue'
+import DailyProposals from '../report/dailyProposals.vue'
 import DetailView from './DetailView.vue'
 import TaskQueueModal from './TaskQueueModal.vue'
 import SummaryFormatter from '../../../utils/classes/SummaryFormatter'
@@ -230,6 +234,7 @@ export default {
     ExpandResultsView,
     SummaryReportView,
     OverviewReportView,
+    DailyProposals,
     DetailView,
     TaskQueueModal,
     VueOfficeDocx
@@ -465,6 +470,10 @@ export default {
       this.previewType = previewType.docx
       this.previewTitle = '综合分析功能说明手册'
       this.previewVisible = true
+    },
+    /** 每日建议情况：右侧整栏展示 data/dailyProposals.json 生成的建议专报 */
+    dailyProposals() {
+      this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.dailyProposals)
     },
     closePreview() {
       this.previewVisible = false
@@ -797,7 +806,7 @@ export default {
         const widths = [90, 320, 90, 90, 90, 360]
         const alignments = ['center', 'left', 'center', 'center', 'center', 'left']
         if (isSuggestionDatabase) {
-          headers.push('领衔职务')
+          headers.push('领衔代表职务')
           widths.push(320)
           alignments.push('center')
         }

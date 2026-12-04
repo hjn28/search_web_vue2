@@ -1,0 +1,480 @@
+{
+    "code": "SUCCESS",
+    "message": "ok",
+    "data": [
+        {
+            "id": "0",
+            "name": "每日建议情况",
+            "isyinwen": false,
+            "count": {
+                "total": 18
+            },
+            "content": [
+                {
+                    "keypoints": "截至12月2日上午10时，大会秘书处议案组共收到代表建议80件。",
+                    "original_text": []
+                },
+                {
+                    "keypoints": "截至12月3日上午10时，大会秘书处议案组共收到代表建议180件，较上一日增加100件。",
+                    "original_text": []
+                }
+            ],
+            "otherData": [],
+            "children": []
+        },
+        {
+            "id": "1",
+            "name": "一、代表建议的基本情况",
+            "isyinwen": false,
+            "count": {
+                "total": 18
+            },
+            "content": [],
+            "otherData": [],
+            "children": [
+                {
+                    "id": "1-1",
+                    "name": "1.内容分布",
+                    "isyinwen": false,
+                    "count": {
+                        "total": 18
+                    },
+                    "content": [
+                        {
+                            "keypoints": "代表建议内容涉及7个方面（如下图），其中发展规划和综合经济方面5件，占27.78%，城乡建设和资源环境方面4件，占22.22%，社会及公共事务方面3件，占16.67%，科、教、卫和体育方面2件，占11.11%。",
+                            "original_text": []
+                        }
+                    ],  
+                    "otherData": [
+                        {
+                            "chart": "内容分布",
+                            "props": {
+                                "type": "circle",
+                                "data": [
+                                    {
+                                        "name": "发展规划和综合经济",
+                                        "value": 5
+                                    },
+                                    {
+                                        "name": "城乡建设和资源环境",
+                                        "value": 4
+                                    },
+                                    {
+                                        "name": "社会及公共事务",
+                                        "value": 3
+                                    },
+                                    {
+                                        "name": "科、教、卫和体育",
+                                        "value": 2
+                                    },
+                                    {
+                                        "name": "贸易、交通、邮政和文化旅游等服务业",
+                                        "value": 2
+                                    },
+                                    {
+                                        "name": "工业、能源和投资",
+                                        "value": 1
+                                    },
+                                    {
+                                        "name": "农、林、牧、渔和水利",
+                                        "value": 1
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "1-2",
+                    "name": "2.具体关注",
+                    "isyinwen": false,
+                    "count": {
+                        "total": 18
+                    },
+                    "content": [],
+                    "otherData": [],
+                    "children": [
+                        {
+                            "id": "1-2-1",
+                            "name": "（1）代表关注的具体类别",
+                            "isyinwen": false,
+                            "count": {
+                                "name": [
+                                    {
+                                        "key": "category",
+                                        "label": "二级分类"
+                                    },
+                                    {
+                                        "key": "count",
+                                        "label": "建议数"
+                                    },
+                                    {
+                                        "key": "pct",
+                                        "label": "占比(%)"
+                                    }
+                                ],
+                                "total": 10,
+                                "items": [
+                                    {
+                                        "category": "地区发展规划",
+                                        "count": 3,
+                                        "pct": 16.67
+                                    },
+                                    {
+                                        "category": "房地产建设与管理",
+                                        "count": 2,
+                                        "pct": 11.11
+                                    },
+                                    {
+                                        "category": "对外贸易与经济合作",
+                                        "count": 2,
+                                        "pct": 11.11
+                                    },
+                                    {
+                                        "category": "运输业专项规划",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "食品安全",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "应急管理和安全生产",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "科学研究",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "生态环境保护",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "妇女儿童和残疾人权益",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    },
+                                    {
+                                        "category": "区域发展规划",
+                                        "count": 1,
+                                        "pct": 5.56
+                                    }
+                                ]
+                            },
+                            "content": [
+                                {
+                                    "keypoints": "按照14个类别进行整理汇总，涉及“地区发展规划”、“房地产建设与管理”、“对外贸易与经济合作”、“运输业专项规划”、“食品安全”、“应急管理和安全生产”、“科学研究”、“生态环境保护”、“妇女儿童和残疾人权益”、“区域发展规划”等方面的代表建议数量较多（下图列出最受代表关注的10个具体类别）。",
+                                    "original_text": []
+                                }
+                            ],
+                            "otherData": [
+                                {
+                                    "chart": "最受代表关注的10个具体类别",
+                                    "props": {
+                                        "type": "bar",
+                                        "years": [
+                                            "地区发展规划",
+                                            "房地产建设与管理",
+                                            "对外贸易与经济合作",
+                                            "运输业专项规划",
+                                            "食品安全",
+                                            "应急管理和安全生产",
+                                            "科学研究",
+                                            "生态环境保护",
+                                            "妇女儿童和残疾人权益",
+                                            "区域发展规划"
+                                        ],
+                                        "seriesData": [
+                                            {
+                                                "name": "建议数",
+                                                "data": [
+                                                    3,
+                                                    2,
+                                                    2,
+                                                    1,
+                                                    1,
+                                                    1,
+                                                    1,
+                                                    1,
+                                                    1,
+                                                    1
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                }
+                            ],
+                            "children": [],
+                            "label_title": "最受代表关注的类别"
+                        },
+                        {
+                            "id": "1-2-2",
+                            "name": "（2）基层一线代表的关注点",
+                            "isyinwen": false,
+                            "count": {
+                                "name": [
+                                    {
+                                        "key": "occupation",
+                                        "label": "职业类别"
+                                    },
+                                    {
+                                        "key": "category",
+                                        "label": "最关注二级分类"
+                                    },
+                                    {
+                                        "key": "count",
+                                        "label": "建议数"
+                                    }
+                                ],
+                                "total": 4,
+                                "items": [
+                                    {
+                                        "occupation": "党政领导干部",
+                                        "category": "地区发展规划",
+                                        "count": 3
+                                    },
+                                    {
+                                        "occupation": "一线工人",
+                                        "category": "食品安全",
+                                        "count": 1
+                                    },
+                                    {
+                                        "occupation": "专业技术人员",
+                                        "category": "对外贸易与经济合作",
+                                        "count": 1
+                                    },
+                                    {
+                                        "occupation": "党政领导干部及其他",
+                                        "category": "对外贸易与经济合作",
+                                        "count": 1
+                                    }
+                                ]
+                            },
+                            "content": [
+                                {
+                                    "keypoints": "从来自基层一线代表的关切点看，党政领导干部代表较关注“地区发展规划”等类别，一线工人代表较关注“食品安全”等类别，专业技术人员代表较关注“对外贸易与经济合作”等类别，党政领导干部及其他代表较关注“对外贸易与经济合作”等类别（如下图）。",
+                                    "original_text": []
+                                }
+                            ],
+                            "otherData": [],
+                            "children": [],
+                            "label_title": "基层一线代表关注的类别"
+                        },
+                        {
+                            "id": "1-2-3",
+                            "name": "（3）青年代表关注点",
+                            "isyinwen": false,
+                            "count": {},
+                            "content": [
+                                {
+                                    "keypoints": "暂无45周岁以下青年代表提出的建议。",
+                                    "original_text": []
+                                }
+                            ],
+                            "otherData": [],
+                            "children": []
+                        },
+                        {
+                            "id": "1-2-4",
+                            "name": "（4）女性代表关注点",
+                            "isyinwen": false,
+                            "count": {
+                                "name": [
+                                    {
+                                        "key": "category",
+                                        "label": "二级分类"
+                                    },
+                                    {
+                                        "key": "count",
+                                        "label": "建议数"
+                                    },
+                                    {
+                                        "key": "pct",
+                                        "label": "占比(%)"
+                                    }
+                                ],
+                                "total": 3,
+                                "items": [
+                                    {
+                                        "category": "对外贸易与经济合作",
+                                        "count": 2,
+                                        "pct": 50.0
+                                    },
+                                    {
+                                        "category": "环境污染防治",
+                                        "count": 1,
+                                        "pct": 25.0
+                                    },
+                                    {
+                                        "category": "国家发展战略和规划",
+                                        "count": 1,
+                                        "pct": 25.0
+                                    }
+                                ]
+                            },
+                            "content": [
+                                {
+                                    "keypoints": "4名女性代表提出建议4件，占建议总数22.22%。女性代表较为关注“对外贸易与经济合作”、“环境污染防治”、“国家发展战略和规划”等（如下图）。",
+                                    "original_text": []
+                                }
+                            ],
+                            "otherData": [
+                                {
+                                    "chart": "女性代表关注的建议",
+                                    "props": {
+                                        "type": "bar",
+                                        "years": [
+                                            "对外贸易与经济合作",
+                                            "环境污染防治",
+                                            "国家发展战略和规划"
+                                        ],
+                                        "seriesData": [
+                                            {
+                                                "name": "建议数",
+                                                "data": [
+                                                    2,
+                                                    1,
+                                                    1
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                }
+                            ],
+                            "children": [],
+                            "label_title": "女性代表关注的建议"
+                        },
+                        {
+                            "id": "1-2-5",
+                            "name": "（5）代表团名义提出的建议",
+                            "isyinwen": false,
+                            "count": {},
+                            "content": [
+                                {
+                                    "keypoints": "暂无代表团名义提出的建议。",
+                                    "original_text": []
+                                }
+                            ],
+                            "otherData": [],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "1-3",
+                    "name": "3.地区分布",
+                    "isyinwen": false,
+                    "count": {
+                        "total": 18
+                    },
+                    "content": [
+                        {
+                            "keypoints": "共有4个代表团提交了建议（如下图），包括江西、陕西、广东、广西。",
+                            "original_text": []
+                        },
+                        {
+                            "keypoints": "目前共有34个代表团提出了建议，数量较多的有浙江、广东、四川、山东、湖南、安徽、河北、云南等（如下图）",
+                            "original_text": []
+                        }
+                    ],
+                    "otherData": [
+                      {
+                        "chart": "各代表团建议数量",
+                        "props": {
+                            "type": "bar",
+                            "data": [
+                                {
+                                    "label": "江西",
+                                    "num": 10
+                                },
+                                {
+                                    "label": "陕西",
+                                    "num": 5
+                                },
+                                {
+                                    "label": "广东",
+                                    "num": 2
+                                },
+                                {
+                                    "label": "广西",
+                                    "num": 1
+                                }
+                            ]
+                        }
+                      },
+                        {
+                            "chart": "各代表团建议数量",
+                            "props": {
+                                "type": "map",
+                                "data": [
+                                    {
+                                        "name": "江西",
+                                        "value": 10
+                                    },
+                                    {
+                                        "name": "陕西",
+                                        "value": 5
+                                    },
+                                    {
+                                        "name": "广东",
+                                        "value": 2
+                                    },
+                                    {
+                                        "name": "广西",
+                                        "value": 1
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "1-4",
+                    "name": "4.形成方式",
+                    "isyinwen": false,
+                    "count": {
+                        "total": 13
+                    },
+                    "content": [
+                        {
+                            "keypoints": "有13件代表建议在“专题调研”“视察”或“座谈”等基础上提出，占建议总数72.22%（如下图）。",
+                            "original_text": []
+                        }
+                    ],
+                    "otherData": [
+                        {
+                            "chart": "形成方式统计",
+                            "props": {
+                                "type": "bar",
+                                "data": [
+                                    {
+                                        "label": "座谈",
+                                        "num": 8
+                                    },
+                                    {
+                                        "label": "专题调研",
+                                        "num": 3
+                                    },
+                                    {
+                                        "label": "座谈_专题调研",
+                                        "num": 2
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "children": [],
+                    "label_title": "建议形成方式统计"
+                }
+            ]
+        }
+    ]
+}

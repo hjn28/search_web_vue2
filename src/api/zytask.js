@@ -69,6 +69,8 @@ export const getFile = (result) =>
  */
 export const deleteIds = (data) =>
   httpPost({ url: API.task.deleteTask, data })
+export const updateVitalTask = (data) =>
+  httpPost({ url: API.task.updateVitalTask, data })
 
 /**
  * 更新任务结果

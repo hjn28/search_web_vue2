@@ -37,7 +37,7 @@
             <tr v-for="(item, index) in items" :key="item.id">
               <td>{{ index + 1 }}</td>
               <td class="task-name-cell">
-                <span class="task-name-text" :title="taskWordText(item)">{{ taskWordDisplay(item) }}</span>
+                <span class="task-name-text" :title="taskWordDisplay(item)">{{ taskWordDisplay(item) }}</span>
               </td>
               <td class="task-type-cell">
                 <el-tag size="mini" class="task-tag task-tag--type" :class="taskTypeTagClass(item)">{{ taskTypeText(item) }}</el-tag>
@@ -86,6 +86,9 @@ export default {
       return String(words || '')
     },
     taskWordDisplay(item) {
+      const qdNeedObj = item && item.qdNeedObj
+      const zhaiyaoType = qdNeedObj ? String(qdNeedObj.zhaiyao_type || '') : ''
+      if (zhaiyaoType === 'sww' || zhaiyaoType === 'yfp') return '十五五'
       return this.taskWordText(item)
     },
     taskTypeText(item) {

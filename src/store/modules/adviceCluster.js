@@ -38,7 +38,8 @@ export const VIEW_MODE = {
   summary: 'summary',
   expand: 'expand',
   detail: 'detail',
-  importantFile: 'important-file'
+  importantFile: 'important-file',
+  dailyProposals: 'daily-proposals'
 }
 
 const DEFAULT_PAGE_SIZE = 15

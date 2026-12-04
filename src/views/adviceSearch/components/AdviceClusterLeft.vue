@@ -210,6 +210,7 @@
               <el-table-column label="操作" width="90" align="center">
                 <template slot-scope="{ row }">
                   <button class="important-open-btn" @click="openImportantFile(row)">详情</button>
+                  <button class="important-open-btn" @click="reTop(row.id)">置顶</button>
                 </template>
               </el-table-column>
             </el-table>
@@ -231,7 +232,7 @@
  * AdviceClusterLeft - 左侧面板（检索条件的输入与组织）
  */
 import { searchZF, uploadTaskFile, uploadStudyFile, saveDatabase, getSourceList } from '../../../api/login'
-import { saveVitalFile, getVitalFile } from '../../../api/zytask'
+import { saveVitalFile, getVitalFile, updateVitalTask } from '../../../api/zytask'
 import { getUserId } from '../../../utils/session'
 import SearchHelper from '../../../utils/classes/SearchHelper'
 import TreeHelper from '../../../utils/classes/TreeHelper'
@@ -897,6 +898,12 @@ export default {
       this.$store.commit('adviceCluster/SET_IMPORTANT_FILE', file)
       this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.importantFile)
       this.closeImportantFiles()
+    },
+    reTop(id) {
+      updateVitalTask({ taskId: id }).then(res => {
+        if (res.code !== 0) return null
+        this.fetchImportantFiles()
+      })
     },
     closeImportantFileDetail() {
       this.importantSelectedFile = null

@@ -314,7 +314,7 @@ export default {
 .grouped-bar-percent-chart {
   width: 100%;
   padding: 8px 12px;
-  border: 2px solid #999;
+  /* border: 2px solid #999; */
   box-sizing: border-box;
 }
 

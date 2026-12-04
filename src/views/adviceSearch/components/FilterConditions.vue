@@ -66,107 +66,127 @@
             </div>
           </div>
         </div>
-        <div>
-          <div v-if="selectedCategory === 'jianyi'" class="outline-summary-filter">
-            <div class="outline-summary-title">十五五<br />规划纲要</div>
-            <div class="outline-summary-fields">
-              <div class="optional-row">
-                <div class="optional-item">
-                  <label class="optional-label">篇：</label>
-                  <el-select
-                    v-model="selectedPian"
-                    class="optional-el-select"
-                    placeholder="请选择"
-                    clearable
-                    popper-append-to-body
-                    popper-class="outline-tree-select-dropdown"
-                    @change="onPianChange"
-                  >
-                    <el-option
-                      v-for="item in outlinePianOptions"
-                      :key="item.value"
-                      :label="item.label"
-                      :value="item.value"
-                    />
-                  </el-select>
-                </div>
-                <div class="optional-item">
-                  <label class="optional-label">章：</label>
-                  <el-select
-                    v-model="selectedZhang"
-                    class="optional-el-select"
-                    placeholder="请选择"
-                    clearable
-                    popper-append-to-body
-                    popper-class="outline-tree-select-dropdown"
-                    @change="onZhangChange"
-                  >
-                    <el-option-group
-                      v-for="group in outlineZhangGroups"
-                      :key="group.value"
-                      :label="group.label"
-                    >
-                      <el-option
-                        v-for="item in group.children"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </el-option-group>
-                  </el-select>
-                </div>
-                <div class="optional-item">
-                  <label class="optional-label">节：</label>
-                  <el-select
-                    v-model="selectedJie"
-                    class="optional-el-select"
-                    placeholder="请选择"
-                    clearable
-                    popper-append-to-body
-                    popper-class="outline-tree-select-dropdown"
-                    @change="onJieChange"
-                  >
-                    <el-option-group
-                      v-for="group in outlineJieGroups"
-                      :key="group.value"
-                      :label="group.label"
-                    >
-                      <el-option
-                        v-for="item in group.children"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </el-option-group>
-                  </el-select>
-                </div>
-              </div>
-              <div class="optional-row">
-                <div class="optional-item">
-                  <label class="optional-label">句：</label>
-                  <el-select
-                    v-model="selectedJu"
-                    class="optional-el-select"
-                    placeholder="请选择"
-                    clearable
-                    popper-append-to-body
-                    popper-class="outline-tree-select-dropdown"
-                  >
-                    <el-option-group
-                      v-for="group in outlineJuGroups"
-                      :key="group.value"
-                      :label="group.label"
-                    >
-                      <el-option
-                        v-for="item in group.children"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </el-option-group>
-                  </el-select>
-                </div>
-              </div>
+        <div v-if="selectedCategory === 'jianyi'" class="optional-controls outline-summary-filter">
+          <!-- 重要文件下拉：十五五规划纲要为固定选项，其余为 getVitalFile 中 type === 1 的重要文件（label=gsmc，value=result） -->
+          <div class="optional-row">
+            <div class="optional-item">
+              <label class="optional-label outline-file-label">重要文件：</label>
+              <el-select
+                v-model="selectedVitalFile"
+                class="optional-el-select"
+                placeholder="请选择重要文件"
+                filterable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                :loading="vitalFileLoading || outlineTreeLoading"
+                @change="onVitalFileChange"
+                @visible-change="onVitalFileVisibleChange"
+              >
+                <el-option label="十五五规划纲要" :value="swwghFileValue"></el-option>
+                <el-option
+                  v-for="file in vitalFileOptions"
+                  :key="file.value"
+                  :label="file.label"
+                  :value="file.value"
+                ></el-option>
+              </el-select>
+            </div>
+          </div>
+          <div class="optional-row">
+            <div class="optional-item">
+              <label class="optional-label">篇：</label>
+              <el-select
+                v-model="selectedPian"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onPianChange"
+              >
+                <el-option
+                  v-for="item in outlinePianOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </div>
+            <div class="optional-item">
+              <label class="optional-label">章：</label>
+              <el-select
+                v-model="selectedZhang"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onZhangChange"
+              >
+                <el-option-group
+                  v-for="group in outlineZhangGroups"
+                  :key="group.value"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="item in group.children"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-option-group>
+              </el-select>
+            </div>
+            <div class="optional-item">
+              <label class="optional-label">节：</label>
+              <el-select
+                v-model="selectedJie"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onJieChange"
+              >
+                <el-option-group
+                  v-for="group in outlineJieGroups"
+                  :key="group.value"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="item in group.children"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-option-group>
+              </el-select>
+            </div>
+          </div>
+          <div class="optional-row">
+            <div class="optional-item">
+              <label class="optional-label">句：</label>
+              <el-select
+                v-model="selectedJu"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+              >
+                <el-option-group
+                  v-for="group in outlineJuGroups"
+                  :key="group.value"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="item in group.children"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-option-group>
+              </el-select>
             </div>
           </div>
         </div>
@@ -205,11 +225,16 @@
 import SearchHelper from '../../../utils/classes/SearchHelper'
 import { getjc } from '../../../api/zhaiyao'
 import { getSearchTree } from '../../../api/login'
-import { ensureBzSession, doBzLogin } from '../../../utils/session'
+import { getVitalFile, getTree } from '../../../api/zytask'
+import { ensureBzSession, doBzLogin, getUserId } from '../../../utils/session'
 import { mapState } from 'vuex'
 import axios from 'axios'
 import TagSearchModal from './TagSearchModal.vue'
 import MaskEditor from './MaskEditor.vue'
+
+/** 「重要文件」下拉中的固定选项：十五五规划纲要（树数据取自 /task/tree） */
+const SWWGH_FILE_VALUE = '__swwgh__'
+const SWWGH_FILE_LABEL = '十五五规划纲要'
 
 export default {
   name: 'FilterConditions',
@@ -247,8 +272,8 @@ export default {
     fuzzyWords: { type: String, default: '' },
     // 入库区已选文件（仅用于操作历史展示）
     warehouseLabels: { type: Array, default: () => [] }
-    // 说明：十五五规划纲要用到的数据现已完全由 getSearchTree() 接口提供，
-    // 不再接收父组件透传的 pianOptions / zhangOptions / jieOptions / juOptions。
+    // 说明：十五五规划纲要的树数据由 getSearchTree() 提供，
+    // 用户上传的重要文件树由 getTree(result) 提供（下拉 value 即 getVitalFile 行的 result 字段）。
   },
   emits: ['search', 'reset', 'category-change', 'update:exact-word', 'update:fuzzy-word'],
   data() {
@@ -271,6 +296,16 @@ export default {
       keyProposalList: [], // 重点建议（重命名避免与导入函数冲突）
       keyProposalLoading: false,
       keyProposalLoadFailed: false,
+      // ===== 重要文件下拉：十五五规划纲要 + getVitalFile 返回的用户重要文件 =====
+      selectedVitalFile: SWWGH_FILE_VALUE,
+      swwghFileValue: SWWGH_FILE_VALUE,
+      vitalFileOptions: [],
+      vitalFileLoading: false,
+      outlineTreeLoading: false,
+      // 按文件缓存解析后的篇/章/节/句树，切换下拉时无需重复请求（仅缓存非空结果）
+      outlineTreeCache: {},
+      // 请求令牌：快速切换文件时丢弃过期响应，避免旧文件数据覆盖新文件
+      outlineRequestToken: 0,
       // ===== 十五五规划纲要：接口解析后的树数据 =====
       outlineTreeData: [],
       selectedPian: '',
@@ -381,14 +416,9 @@ export default {
     }).then(() => this.$store.dispatch('dict/fetchAll'))
       .then(() => this.fetchSessionInfo())
 
-    // 拉取十五五规划纲要树（结构），解析为「篇/章/节/句」层级数据
-    getSearchTree().then((res) => {
-      const treeData = this.resolveTreeData(res)
-      this.outlineTreeData = this.parseOutlineTree(treeData)
-      console.log('[十五五规划纲要] 解析完成，篇数：', this.outlineTreeData.length)
-    }).catch((err) => {
-      console.error('获取十五五规划纲要树失败：', err)
-    })
+    // 拉取「重要文件」下拉数据；默认选中十五五规划纲要并加载其篇/章/节/句结构
+    this.fetchVitalFiles()
+    this.loadOutlineTree(SWWGH_FILE_VALUE)
   },
   methods: {
     /* ==================== 工具方法 ==================== */
@@ -403,21 +433,148 @@ export default {
       }
     },
 
+    /* ==================== 重要文件下拉 ==================== */
+    // 获取用户上传的重要文件列表（下拉数据来源）
+    // userId 取不到时不请求，下拉中仍保留固定的「十五五规划纲要」选项
+    fetchVitalFiles() {
+      const userId = getUserId()
+      if (!userId || this.vitalFileLoading) return Promise.resolve()
+      this.vitalFileLoading = true
+      return getVitalFile(userId)
+        .then(res => {
+          if (res.code !== 0) {
+            console.warn('获取重要文件列表失败：', res)
+            return
+          }
+          const seen = {}
+          this.vitalFileOptions = res?.data
+            .map(row => this.normalizeVitalFileRow(row))
+            .filter(file => {
+              if (!file) return false
+              // 十五五规划纲要由下拉框固定提供（数据走 /task/tree），此处去重
+              if (file.label === SWWGH_FILE_LABEL) return false
+              if (seen[file.value]) return false
+              seen[file.value] = true
+              return true
+            })
+        })
+        .catch(err => {
+          console.warn('获取重要文件列表失败：', err)
+        })
+        .finally(() => {
+          this.vitalFileLoading = false
+        })
+    },
+
+    onVitalFileVisibleChange(visible) {
+      // 每次展开重新拉取，保证在「重要文件」弹窗中新上传的文件能及时出现在下拉中
+      if (visible) this.fetchVitalFiles()
+    },
+
+    // 重要文件行转下拉项（参照 AdviceClusterLeft 的重要文件列表）：
+    // 只取 type === 1（已完成）的数据；gsmc 作为展示名，result 作为下拉值，
+    // 选中后该值即作为 getTree 的 fileId 参数传给后端
+    normalizeVitalFileRow(row) {
+      if (!row || typeof row !== 'object') return null
+      if (Number(row.type) !== 1) return null
+      const label = String(row.arg || '').trim()
+      const rawResult = row.result === undefined || row.result === null ? '' : String(row.result).trim()
+      if (!label || !rawResult) return null
+      return { value: rawResult, label }
+    },
+
+    onVitalFileChange(value) {
+      // 切换文件时，篇/章/节/句的全部选中值失效
+      this.resetOutlineSelection()
+      this.loadOutlineTree(value)
+    },
+
+    resetOutlineSelection() {
+      this.selectedPian = ''
+      this.selectedZhang = ''
+      this.selectedJie = ''
+      this.selectedJu = ''
+    },
+
+    // 加载选定文件的篇/章/节/句树：
+    // 十五五规划纲要走 /task/tree（getSearchTree），用户上传的重要文件走 /task/getTree?fileId=（值取重要文件的 result 字段）
+    loadOutlineTree(fileValue) {
+      // 先占位令牌：快速切换文件时，上一个请求的响应会被丢弃
+      const requestToken = ++this.outlineRequestToken
+      this.outlineTreeLoading = false
+
+      if (!fileValue) {
+        this.outlineTreeData = []
+        return
+      }
+
+      const cached = this.outlineTreeCache[fileValue]
+      if (Array.isArray(cached) && cached.length) {
+        this.outlineTreeData = cached
+        return
+      }
+
+      this.outlineTreeLoading = true
+      // 先清空旧文件数据，避免新树返回前还能选到上一个文件的篇章节
+      this.outlineTreeData = []
+      const request = fileValue === SWWGH_FILE_VALUE ? getSearchTree() : getTree(fileValue)
+
+      request.then(res => {
+        if (requestToken !== this.outlineRequestToken) return
+        const parsed = this.parseOutlineTree(this.resolveTreeData(res))
+        this.outlineTreeData = parsed
+        if (parsed.length) {
+          // 只缓存解析出数据的结果，避免「处理中」的文件把空树永久缓存
+          this.outlineTreeCache = { ...this.outlineTreeCache, [fileValue]: parsed }
+        } else {
+          this.notifyOutlineEmpty(fileValue)
+        }
+      }).catch(err => {
+        if (requestToken !== this.outlineRequestToken) return
+        this.outlineTreeData = []
+        console.error('获取重要文件篇章节结构失败：', err)
+      }).finally(() => {
+        if (requestToken === this.outlineRequestToken) this.outlineTreeLoading = false
+      })
+    },
+
+    notifyOutlineEmpty(fileValue) {
+      const file = this.vitalFileOptions.find(item => item.value === fileValue)
+      const name = file ? file.label : SWWGH_FILE_LABEL
+      if (this.$message && this.$message.warning) {
+        this.$message.warning(`${name}暂无篇章节数据`)
+      }
+    },
+
     /* ==================== 十五五规划纲要：数据解析 ==================== */
     // 兼容多种响应包装结构，取出真正的 tree 数组
     // 常见结构（swwgh.json）：res.data.data.data.tree
     resolveTreeData(res) {
-      if (!res) return []
-      const candidates = [
-        res?.data?.data?.data?.tree,
-        res?.data?.data?.tree,
-        res?.data?.tree,
-        res?.tree
-      ]
-      for (const c of candidates) {
-        if (Array.isArray(c) && c.length) return c
+      const pick = value => {
+        if (!value) return []
+        if (Array.isArray(value)) return value
+        if (typeof value === 'string') {
+          try {
+            return pick(JSON.parse(value))
+          } catch (e) {
+            return []
+          }
+        }
+        if (typeof value !== 'object') return []
+        const candidates = [
+          value.tree,
+          value?.data?.tree,
+          value?.data?.data?.tree,
+          value?.data?.data?.data?.tree
+        ]
+        for (const candidate of candidates) {
+          const result = pick(candidate)
+          if (result.length) return result
+        }
+        // 兜底：data 本身就是树数组（getTree 与 /task/tree 包装可能不同）
+        return pick(value.data)
       }
-      return []
+      return pick(res)
     },
 
     // 根据 id + level 在解析后的树中查找节点
@@ -455,12 +612,25 @@ export default {
       }
     },
 
+    // 解析树的统一入口：优先按 /task/tree 的已知结构解析；
+    // getTree 返回结构不一致时退化为按嵌套层级解析（篇/章/节/句）
+    parseOutlineTree(tree) {
+      const standard = this.parseStandardOutlineTree(tree)
+      // 标准结构只解析出「篇」没有「章」时，可能是 getTree 的 role/level 标记不同，
+      // 此时改用通用解析，避免下拉框只有篇、后续层级全空
+      const standardHasChildren = standard.some(item => (item.children || []).length)
+      const rawHasChildren = Array.isArray(tree) &&
+        tree.some(item => item && Array.isArray(item.children) && item.children.length)
+      if (standard.length && (standardHasChildren || !rawHasChildren)) return standard
+      return this.parseGenericOutlineTree(tree)
+    },
+
     // 解析 swwgh.json 中的 tree 结构：
     //   level 1 container（有 title）           -> 篇
     //   level 2 container（有 title）           -> 章
     //   level 3 block/container（有 title）     -> 节
     //   level 4 sentence（有 content）          -> 句
-    parseOutlineTree(tree) {
+    parseStandardOutlineTree(tree) {
       if (!Array.isArray(tree)) return []
       const result = []
 
@@ -518,6 +688,74 @@ export default {
       })
 
       return result
+    },
+
+    // 通用树解析（getTree 结构兼容）：
+    // 第 1 层 -> 篇，第 2 层 -> 章，第 3 层 -> 节，第 4 层及以下叶子 -> 句
+    parseGenericOutlineTree(tree) {
+      if (!Array.isArray(tree)) return []
+
+      const getLabel = node => {
+        if (!node || typeof node !== 'object') return ''
+        return String(node.title || node.name || node.label || node.content || node.text || '').trim()
+      }
+      const getChildren = node => {
+        if (!node || typeof node !== 'object') return []
+        for (const key of ['children', 'childList', 'items', 'nodes']) {
+          if (Array.isArray(node[key])) return node[key]
+        }
+        return []
+      }
+      const getId = (node, fallback) => {
+        if (!node || typeof node !== 'object') return fallback
+        const id = node.id !== undefined ? node.id : (node.key !== undefined ? node.key : node.value)
+        return id === undefined || id === null || id === '' ? fallback : id
+      }
+      // 节及以下：递归收集叶子文本作为「句」选项
+      const collectLeaves = (nodes, path) => {
+        if (!Array.isArray(nodes)) return []
+        const leaves = []
+        nodes.forEach((node, index) => {
+          if (!node || typeof node !== 'object') return
+          const nodePath = `${path}-${index}`
+          const children = getChildren(node)
+          if (children.length) {
+            leaves.push(...collectLeaves(children, nodePath))
+            return
+          }
+          const label = getLabel(node)
+          if (label) leaves.push({ value: getId(node, nodePath), label })
+        })
+        return leaves
+      }
+      const buildLevel = (nodes, depth, path) => {
+        if (!Array.isArray(nodes)) return []
+        return nodes.map((node, index) => {
+          const label = getLabel(node)
+          if (!label) return null
+          const nodePath = `${path}-${index}`
+          const children = getChildren(node)
+          if (depth >= 2) {
+            return {
+              value: getId(node, nodePath),
+              label,
+              children: collectLeaves(children, nodePath)
+            }
+          }
+          return {
+            value: getId(node, nodePath),
+            label,
+            children: buildLevel(children, depth + 1, nodePath)
+          }
+        }).filter(Boolean)
+      }
+
+      // 兼容整棵树被包在一个根节点下的情况
+      let roots = tree
+      if (roots.length === 1 && getChildren(roots[0]).length) {
+        roots = getChildren(roots[0])
+      }
+      return buildLevel(roots, 0, 'outline')
     },
 
     /* ==================== 接口请求 ==================== */
@@ -686,11 +924,10 @@ export default {
       this.exactWordInput = ''
       this.selectedCbdw = ''
       this.selectedBh = ''
-      // ===== 重置十五五规划纲要字段 =====
-      this.selectedPian = ''
-      this.selectedZhang = ''
-      this.selectedJie = ''
-      this.selectedJu = ''
+      // ===== 重置重要文件与十五五规划纲要字段 =====
+      this.selectedVitalFile = SWWGH_FILE_VALUE
+      this.resetOutlineSelection()
+      this.loadOutlineTree(SWWGH_FILE_VALUE)
       this.$emit('reset')
     },
 
@@ -706,11 +943,13 @@ export default {
         this.selectedCblx = []
         this.selectedKeyProposal = []
         this.selectedBh = ''
-        // ===== 清空十五五规划纲要字段 =====
-        this.selectedPian = ''
-        this.selectedZhang = ''
-        this.selectedJie = ''
-        this.selectedJu = ''
+        // ===== 清空重要文件与十五五规划纲要字段 =====
+        this.selectedVitalFile = SWWGH_FILE_VALUE
+        this.resetOutlineSelection()
+        this.outlineTreeData = this.outlineTreeCache[SWWGH_FILE_VALUE] || []
+      } else {
+        // 切回建议库时恢复默认的十五五规划纲要（命中缓存则不重复请求）
+        this.loadOutlineTree(SWWGH_FILE_VALUE)
       }
       this.$emit('category-change', this.selectedCategory)
       this.emitTaskAiObjParams()
@@ -788,76 +1027,19 @@ export default {
   display: flex;
 }
 
+/* 重要文件 / 篇章节句 与上方筛选项共用同一网格（.optional-controls 提供左边距与行布局） */
 .outline-summary-filter {
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-  margin-top: 2px;
+  margin-top: 0;
 }
 
-.outline-summary-title {
-  margin-right: -56px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 76px;
-  flex: 0 0 86px;
-  padding-right: 20px;
-  color: #c9190b;
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: center;
+/* 重要文件标签标红 */
+.outline-file-label {
+  color: var(--primary-red);
 }
 
-.outline-summary-title::after {
-  position: absolute;
-  top: 8px;
-  right: 20px;
-  bottom: 8px;
-  width: 6px;
-  border-top: 2px solid #c9190b;
-  border-left: 2px solid #c9190b;
-  border-bottom: 2px solid #c9190b;
-  content: '';
-}
-
-.outline-summary-fields {
-  flex: 1;
-  min-width: 0;
-}
-
-.outline-summary-fields .optional-row {
-  display: flex;
-}
-
-.outline-summary-fields .optional-row + .optional-row {
-  margin-top: 8px;
-}
-
-/* 清除图标与下拉箭头共用 Element UI 的右侧区域，为文本预留空间。 */
-/* .outline-summary-fields .optional-el-select .el-input__inner {
-  padding-right: 8px;
-}
-
-.outline-summary-fields .optional-el-select .el-input__suffix {
-  right: 2px;
-}
-
-.outline-summary-fields .optional-el-select .el-input__clear {
-  margin-right: 2px;
-} */
-
-@media (max-width: 700px) {
-  .outline-summary-title {
-    width: 88px;
-    flex-basis: 88px;
-    padding-right: 14px;
-  }
-
-  .outline-summary-title::after {
-    right: 4px;
-  }
+/* 最后一行不再保留底部间距，与下一个筛选组保持常规行距 */
+.outline-summary-filter .optional-row:last-child {
+  margin-bottom: 0;
 }
 </style>
 

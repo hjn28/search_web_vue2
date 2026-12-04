@@ -106,7 +106,8 @@ const API = {
     getNewResult: '/task/getNewResult',
     getSource: '/task/getSource',
     saveDatabase: '/task/saveDatabase',
-    searchDbInformation: '/task/searchDbInformation'
+    searchDbInformation: '/task/searchDbInformation',
+    updateVitalTask: '/task/updateVitalTask'
   }
 }
 

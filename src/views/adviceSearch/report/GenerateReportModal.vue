@@ -172,7 +172,7 @@ export const summaryOptions = new Set([
  */
 export const summaryZhaiyaoTypeMap = {
   [ReportOption.summaryCurrent]: 'jianyi',
-  [ReportOption.summaryPlan]: 'yfp',
+  [ReportOption.summaryPlan]: 'sww',
   [ReportOption.summaryRepresentative]: 'yusuan'
 }
 
@@ -235,6 +235,7 @@ export default {
     return {
       /* ---- 目录树会话数据 ---- */
       treeData: [],
+      treeBeforePlan: [],
       activeId: null,
       activeNode: null,
       form: { name: '' },
@@ -350,8 +351,27 @@ export default {
     }
   },
   watch: {
-    /** 切换代表团/承办单位模板时清空另一侧，避免提交时两个参数都带值 */
-    selectedOption(val) {
+    /** 规划纲要选项暂存并清空目录；离开时恢复，单位模板之间清空另一侧 */
+    selectedOption(val, oldVal) {
+      if (this.isReportMode && this.showSummaryOptions) {
+        if (val === summaryPlan && oldVal !== summaryPlan) {
+          this.treeBeforePlan = this.normalizeTree(this.treeData)
+          this.treeData = []
+          this.activeId = null
+          this.activeNode = null
+          this.form.name = ''
+        } else if (oldVal === summaryPlan && val !== summaryPlan) {
+          this.treeData = this.normalizeTree(this.treeBeforePlan)
+          const first = this.visibleNodesList[0]
+          if (first) {
+            this.selectNode(first)
+          } else {
+            this.activeId = null
+            this.activeNode = null
+            this.form.name = ''
+          }
+        }
+      }
       if (!this.isReportMode) return
       if (val === reportDelegation) {
         this.selectedCbdwForReport = ''
@@ -402,6 +422,7 @@ export default {
       this.userInfo = this.getLocalStorageJSON('userInfo') || {}
       this.fileName = this.initialFileName || ''
       this.treeData = this.normalizeTree(this.initialTree)
+      this.treeBeforePlan = this.normalizeTree(this.treeData)
       const first = this.visibleNodesList[0]
       if (first) {
         this.selectNode(first)

@@ -389,7 +389,7 @@ export default {
 <style scoped>
 .map-chart {
   width: 100%;
-  border: 2px solid #999;
+  /* border: 2px solid #999; */
 }
 .chart-canvas { width: 100%; }
 </style>
