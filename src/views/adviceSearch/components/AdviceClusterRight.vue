@@ -111,6 +111,7 @@
       <div class="result-content" :class="{ 'task-export-rendering': !!exportingTaskId }" ref="resultContent">
         <ClusterResultTable v-if="viewMode === viewModeEnum.table"
           :table-data="tableData"
+          :data-base="resultDataBase"
           :pagination="pagination"
           :selected-ids="selectedIds"
           :has-searched="hasSearched"
@@ -333,7 +334,9 @@ export default {
      * 取当前结果集的来源库（检索返回时写入），不跟随左侧库类型的即时切换。
      */
     showCbxx() {
-      return this.resultDataBase === 'jianyi'
+      return Array.isArray(this.resultDataBase)
+        ? this.resultDataBase.includes('jianyi')
+        : this.resultDataBase === 'jianyi'
     }
   },
   watch: {

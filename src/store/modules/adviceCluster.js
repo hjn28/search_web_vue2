@@ -177,7 +177,7 @@ export default {
     },
     /** 记录当前结果集的来源库（与结果列表同一次检索写入） */
     SET_RESULT_DATA_BASE(state, dataBase) {
-      state.resultDataBase = (Array.isArray(dataBase) ? dataBase[0] : dataBase) || ''
+      state.resultDataBase = Array.isArray(dataBase) ? dataBase.slice() : dataBase || ''
     },
     SET_VIEW_MODE(state, mode) {
       state.viewMode = mode || VIEW_MODE.table

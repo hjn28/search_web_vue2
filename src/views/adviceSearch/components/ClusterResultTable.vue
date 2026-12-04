@@ -1,7 +1,7 @@
 <template>
   <div class="cluster-result-table">
     <div v-if="tableData.length" ref="tableWrap" class="result-table-container">
-      <table class="result-table">
+      <table v-if="showStandardColumns" class="result-table">
         <thead>
           <tr>
             <th><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
@@ -38,6 +38,33 @@
           </tr>
         </tbody>
       </table>
+      <table v-else class="result-table result-table-compact">
+        <thead>
+          <tr>
+            <th><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
+            <th>序号</th>
+            <th>标题</th>
+            <th class="action-col">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, index) in pagedData" :key="item.id" :class="{ 'row-disabled': item.disabled }">
+            <td>
+              <input type="checkbox" :checked="selectedIds.includes(item.id)" :disabled="item.disabled"
+                @change="toggleRow(item.id, $event)" />
+            </td>
+            <td>{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
+            <td :title="item.title">{{ shortTitle(item.title) }}</td>
+            <td class="action-col">
+              <button class="btn btn-outline btn-sm action-btn" @click="onShowDetail(item)">详情</button>
+              <img v-if="item.disabled" class="toggle-state-icon" src="~@/assets/img/qiyong.svg" alt="启用"
+                title="点击启用" @click="enableRow(item)" />
+              <img v-else class="toggle-state-icon" src="~@/assets/img/jinyong.svg" alt="禁用" title="点击禁用"
+                @click="disableRow(item)" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <div v-else class="result-empty">
       <!-- {{ hasSearched ? '暂无数据' : '暂无数据，请先检索' }} -->
@@ -53,11 +80,13 @@
 
 <script>
 import EmptyState from './empty.vue'
+const sourceList = ['jianyi', 'yian', 'yusuan']
 export default {
   name: 'ClusterResultTable',
   components: { EmptyState },
   props: {
     tableData: { type: Array, default: () => [] },
+    dataBase: { type: [String, Array], default: '' },
     pagination: { type: Object, default: () => ({ page: 1, page_size: 15, total: 0 }) },
     selectedIds: { type: Array, default: () => [] },
     taggingMap: { type: Object, default: () => ({}) },
@@ -72,6 +101,10 @@ export default {
     }
   },
   computed: {
+    showStandardColumns() {
+      const dataBases = Array.isArray(this.dataBase) ? this.dataBase : [this.dataBase]
+      return dataBases.length > 0 && dataBases.every(dataBase => sourceList.includes(dataBase))
+    },
     isAllChecked() {
       const enabled = this.pagedData.filter(item => !item.disabled).map(item => item.id).filter(Boolean)
       return enabled.length > 0 && enabled.every(id => this.selectedIds.includes(id))
@@ -161,6 +194,15 @@ export default {
   border-collapse: collapse;
   font-size: 11px;
   table-layout: fixed;
+}
+
+.result-table-compact {
+  min-width: 500px;
+}
+
+.result-table-compact td:nth-child(3) {
+  text-align: left;
+  width: 250px;
 }
 
 .result-table th,
