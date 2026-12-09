@@ -76,6 +76,15 @@ export const keyProposalSelect = () =>
   })
 
 /**
+ * 获取建议分类目录
+ */
+export const getProposalCategoryList = () =>
+  httpGet({
+    url: API.meta.proposalCategory,
+    params: { _r: getTimestamp() }
+  })
+
+/**
  * 获取届次信息
  */
 export const getjc = () =>

@@ -58,6 +58,7 @@ class SearchHelper {
    * @param {string[]} opts.selectedCblx - 承办类型列表
    * @param {Array} opts.selectedKeyProposal - 重点建议列表
    * @param {string} opts.selectedBh - 编号输入（逗号/换行分隔）
+   * @param {string} opts.selectedJyjTag - 建议分类名称（ttreeName）
    * @param {string} opts.exactWordInput - 精准词输入
    * @param {string} opts.semiFuzzyWordInput - 半模糊词输入
    * @param {string} opts.fuzzyWordInput - 模糊词输入
@@ -67,7 +68,7 @@ class SearchHelper {
     const {
       selectedCategory, selectedSession, selectedDelegation, selectedRepresentative,
       selectedCbdw, selectedCblx, selectedKeyProposal, selectedBh,
-      exactWordInput, semiFuzzyWordInput, fuzzyWordInput
+      selectedJyjTag, exactWordInput, semiFuzzyWordInput, fuzzyWordInput
     } = opts
 
     // 固定来源库走映射；getSource 追加的文件库直接以 englishName 作为 data_base 透传
@@ -89,7 +90,8 @@ class SearchHelper {
         cbdw: (selectedCbdw || '').trim(),
         cblx: cblxList,
         keyProposalSelect: this.toArray(selectedKeyProposal),
-        bh: bhList
+        bh: bhList,
+        ...(selectedJyjTag ? { jyj_tag: selectedJyjTag } : {})
       } : {})
     }
   }

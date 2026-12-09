@@ -31,7 +31,8 @@ const API = {
   meta: {
     deptInfo: 'rest/2020/proposal/owner/myProposalPc/getDeptInfo',
     session: 'rest/2020/jc/getjc',
-    keyProposal: 'rest/2020/proposal/keyproposaltopic/get/keyProposalSelect'
+    keyProposal: 'rest/2020/proposal/keyproposaltopic/get/keyProposalSelect',
+    proposalCategory: 'rest/2020/proposal/owner/proposalJyfxPC/getJyListZyfl'
   },
 
   // ========== 检索 ==========

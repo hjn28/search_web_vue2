@@ -69,16 +69,17 @@
             <div class="optional-item">
               <label class="optional-label">建议分类：</label>
               <el-select
-                v-model="selectedPian"
+                v-model="selectedProposalCategory"
                 class="optional-el-select"
                 placeholder="请选择"
                 clearable
                 popper-append-to-body
                 popper-class="outline-tree-select-dropdown"
-                @change="onPianChange"
+                :loading="proposalCategoryLoading"
+                @change="onProposalCategoryChange"
               >
                 <el-option
-                  v-for="item in outlinePianOptions"
+                  v-for="item in proposalCategoryFirstOptions"
                   :key="item.value"
                   :label="item.label"
                   :value="item.value"
@@ -88,16 +89,16 @@
             <div class="optional-item">
               <label class="optional-label">二级：</label>
               <el-select
-                v-model="selectedZhang"
+                v-model="selectedProposalCategorySecond"
                 class="optional-el-select"
                 placeholder="请选择"
                 clearable
                 popper-append-to-body
                 popper-class="outline-tree-select-dropdown"
-                @change="onZhangChange"
+                @change="onProposalCategorySecondChange"
               >
                 <el-option-group
-                  v-for="group in outlineZhangGroups"
+                  v-for="group in proposalCategorySecondGroups"
                   :key="group.value"
                   :label="group.label"
                 >
@@ -113,16 +114,15 @@
             <div class="optional-item">
               <label class="optional-label">三级：</label>
               <el-select
-                v-model="selectedJie"
+                v-model="selectedProposalCategoryThird"
                 class="optional-el-select"
                 placeholder="请选择"
                 clearable
                 popper-append-to-body
                 popper-class="outline-tree-select-dropdown"
-                @change="onJieChange"
               >
                 <el-option-group
-                  v-for="group in outlineJieGroups"
+                  v-for="group in proposalCategoryThirdGroups"
                   :key="group.value"
                   :label="group.label"
                 >
@@ -294,7 +294,7 @@
 
 <script>
 import SearchHelper from '../../../utils/classes/SearchHelper'
-import { getjc } from '../../../api/zhaiyao'
+import { getjc, getProposalCategoryList } from '../../../api/zhaiyao'
 import { getSearchTree } from '../../../api/login'
 import { getVitalFile, getTree } from '../../../api/zytask'
 import { ensureBzSession, doBzLogin, getUserId } from '../../../utils/session'
@@ -383,6 +383,11 @@ export default {
       selectedZhang: '',
       selectedJie: '',
       selectedJu: '',
+      proposalCategoryTree: [],
+      proposalCategoryLoading: false,
+      selectedProposalCategory: '',
+      selectedProposalCategorySecond: '',
+      selectedProposalCategoryThird: '',
       showEditor: false,
       filterCblx: [
         { value: '主办', label: '主办' },
@@ -397,6 +402,56 @@ export default {
     availableSessions() {
       // return this.dynamicSessionOptions.length ? this.dynamicSessionOptions : this.filterSessions
       return this.dynamicSessionOptions.length ? this.dynamicSessionOptions : []
+    },
+
+    proposalCategoryFirstOptions() {
+      return this.proposalCategoryTree.map(node => this.buildOutlineItem(node))
+    },
+
+    proposalCategorySecondGroups() {
+      if (!this.selectedProposalCategory) return []
+      const parent = this.proposalCategoryTree.find(
+        node => node.value === this.selectedProposalCategory
+      )
+      if (!parent) return []
+      return [{
+        value: parent.value,
+        label: parent.label,
+        children: (parent.children || []).map(node => this.buildOutlineItem(node))
+      }]
+    },
+
+    proposalCategoryThirdGroups() {
+      if (!this.selectedProposalCategorySecond) return []
+      const parent = this.proposalCategoryTree.find(
+        node => node.value === this.selectedProposalCategory
+      )
+      if (!parent) return []
+      const child = (parent.children || []).find(
+        node => node.value === this.selectedProposalCategorySecond
+      )
+      if (!child) return []
+      return [{
+        value: child.value,
+        label: child.label,
+        children: (child.children || []).map(node => this.buildOutlineItem(node))
+      }]
+    },
+
+    selectedProposalCategoryName() {
+      const selectedValue = this.selectedProposalCategoryThird ||
+        this.selectedProposalCategorySecond ||
+        this.selectedProposalCategory
+      const findNode = nodes => {
+        for (const node of nodes) {
+          if (node.value === selectedValue) return node
+          const found = findNode(node.children || [])
+          if (found) return found
+        }
+        return null
+      }
+      const selectedNode = selectedValue ? findNode(this.proposalCategoryTree) : null
+      return selectedNode ? selectedNode.label : ''
     },
 
     /* ==================== 十五五规划纲要下拉数据 ==================== */
@@ -490,6 +545,7 @@ export default {
     // 拉取「重要文件」下拉数据；默认选中十五五规划纲要并加载其篇/章/节/句结构
     this.fetchVitalFiles()
     this.loadOutlineTree(SWWGH_FILE_VALUE)
+    this.fetchProposalCategoryTree()
   },
   methods: {
     /* ==================== 工具方法 ==================== */
@@ -505,6 +561,101 @@ export default {
     },
 
     /* ==================== 重要文件下拉 ==================== */
+    fetchProposalCategoryTree() {
+      this.proposalCategoryLoading = true
+      return getProposalCategoryList()
+        .then(res => {
+          const rows = this.resolveProposalCategoryRows(res)
+          if (!rows.length) {
+            console.error('获取建议分类失败：响应中没有有效分类数据', res)
+            this.proposalCategoryTree = []
+            return
+          }
+          this.proposalCategoryTree = this.buildProposalCategoryTree(rows)
+        })
+        .catch(err => {
+          console.error('获取建议分类请求异常：', err)
+          this.proposalCategoryTree = []
+        })
+        .finally(() => {
+          this.proposalCategoryLoading = false
+        })
+    },
+
+    resolveProposalCategoryRows(res) {
+      const pick = value => {
+        if (Array.isArray(value)) return value
+        if (typeof value === 'string') {
+          try {
+            return pick(JSON.parse(value))
+          } catch (e) {
+            return []
+          }
+        }
+        if (!value || typeof value !== 'object') return []
+        return pick(value.data)
+      }
+      return pick(res)
+    },
+
+    buildProposalCategoryTree(rows) {
+      const nodes = new Map()
+      const entries = []
+
+      rows.forEach((row, index) => {
+        if (!row || row.ttreeCode === undefined || row.ttreeCode === null) return
+        const code = String(row.ttreeCode).trim()
+        const label = String(row.ttreeName || '').trim()
+        if (!code || !label) return
+
+        const node = {
+          value: code,
+          label,
+          children: [],
+          order: row.ttreeOrder === null || row.ttreeOrder === undefined || row.ttreeOrder === ''
+            ? NaN
+            : Number(row.ttreeOrder),
+          index
+        }
+        nodes.set(code, node)
+        const path = String(row.tcodePath || '').split(',').map(part => part.trim()).filter(Boolean)
+        if (path[path.length - 1] !== code) path.push(code)
+        entries.push({ code, path })
+      })
+
+      const roots = []
+      entries.forEach(({ code, path }) => {
+        const node = nodes.get(code)
+        if (!node) return
+        const codeIndex = path.lastIndexOf(code)
+        const parentCode = codeIndex > 0 ? path[codeIndex - 1] : ''
+        const parent = nodes.get(parentCode)
+        if (parent && parent !== node) {
+          parent.children.push(node)
+        } else {
+          roots.push(node)
+        }
+      })
+
+      const sortNodes = list => {
+        list.sort((a, b) => {
+          const aHasOrder = Number.isFinite(a.order)
+          const bHasOrder = Number.isFinite(b.order)
+          if (aHasOrder && bHasOrder && a.order !== b.order) return a.order - b.order
+          if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1
+          return a.index - b.index
+        })
+        list.forEach(node => {
+          delete node.order
+          delete node.index
+          sortNodes(node.children)
+        })
+        return list
+      }
+
+      return sortNodes(roots)
+    },
+
     // 获取用户上传的重要文件列表（下拉数据来源）
     // userId 取不到时与左侧重要文件弹窗保持一致回退到 1234，
     // 避免登录信息尚未写入 localStorage 时下拉为空
@@ -944,6 +1095,7 @@ export default {
         selectedCblx: this.selectedCblx,
         selectedKeyProposal: this.selectedKeyProposal,
         selectedBh: this.selectedBh,
+        selectedJyjTag: this.selectedProposalCategoryName,
         exactWordInput: this.exactWordInput,
         semiFuzzyWordInput: mergedFuzzy,
         fuzzyWordInput: this.fuzzyWordInput
@@ -1077,6 +1229,15 @@ export default {
       if (query === '' && this.selectedCbdw) {
         this.selectedCbdw = ''
       }
+    },
+
+    onProposalCategoryChange() {
+      this.selectedProposalCategorySecond = ''
+      this.selectedProposalCategoryThird = ''
+    },
+
+    onProposalCategorySecondChange() {
+      this.selectedProposalCategoryThird = ''
     }
   }
 }
