@@ -114,7 +114,7 @@ export default {
           radius: ['32%', '58%'],
           center: ['36%', '46%'],
           avoidLabelOverlap: true,
-          // itemStyle: { borderColor: '#fff', borderWidth: 2 },
+          itemStyle: { borderColor: '#fff', borderWidth: 2 },
           // 占比过小的扇区不显示标签，避免文字重叠
           label: {
             show: true,
@@ -147,7 +147,7 @@ export default {
 .circle-chart {
   width: 100%;
   padding: 8px 12px;
-  /* border: 2px solid #999; */
+  border: 2px solid #999;
   box-sizing: border-box;
   background: #fff;
 }

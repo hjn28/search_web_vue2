@@ -273,6 +273,8 @@ export default {
       /** 当前是否从任务队列进入生成报告流程 */
       generateReportFromTaskQueue: false,
       taskQueueReportTree: [],
+      /** 最近一次从任务队列查看的任务 qdNeedObj（透传给生成报告弹窗） */
+      taskQueueQdNeedObj: {},
       /** 任务返回的词数组（无 tree 时作为生成报告的目录兜底） */
       lastReportWords: [],
       expandDetailOrigin: false,
@@ -396,14 +398,9 @@ export default {
       })
     },
     loadImportantFile(file) {
-      const result = file && file.result
-      if (result === undefined || result === null || result === '') {
-        this.importantContentLoading = false
-        this.$store.commit('adviceCluster/SET_IMPORTANT_FILE_HTML', '<div class="important-empty-content">暂无可展示的文件正文，请上传对应文件后查看。</div>')
-        return
-      }
+      const id = (file && file.id) || ''
       this.importantContentLoading = true
-      getFile(result)
+      getFile(id)
         .then(res => {
           const hasStatus = res && (
             res.code !== undefined ||
@@ -567,6 +564,7 @@ export default {
     backToTable() {
       this.generateReportFromTaskQueue = false
       this.taskQueueReportTree = []
+      this.taskQueueQdNeedObj = {}
       const nextMode = this.expandDetailOrigin ? VIEW_MODE.expand : VIEW_MODE.table
       this.expandDetailOrigin = false
       this.$store.commit('adviceCluster/SET_VIEW_MODE', nextMode)
@@ -599,7 +597,9 @@ export default {
         mode: TEMPLATE_MODAL_MODE.report,
         initialTree,
         initialFileName,
-        showSummaryOptions: !options.hideSummaryOptions
+        showSummaryOptions: !options.hideSummaryOptions,
+        // 仅任务队列来源携带 qdNeedObj；弹窗据此判断 zhaiyao_type === 'sww' 时禁用左侧区域
+        qdNeedObj: fromTaskQueue ? this.taskQueueQdNeedObj : {}
       })
     },
 
@@ -848,6 +848,10 @@ export default {
       this.taskQueueReportTree = this.generateReportFromTaskQueue && Array.isArray(payload.tree)
         ? TreeHelper.normalizeToTwoLevels(payload.tree)
         : []
+      // 记录任务的 qdNeedObj，继续生成报告时透传给弹窗判断任务类型（sww）
+      this.taskQueueQdNeedObj = payload.qdNeedObj && typeof payload.qdNeedObj === 'object'
+        ? payload.qdNeedObj
+        : {}
       this.zyDetail(payload.id, payload.type, payload.words)
     },
     async onTaskExport(payload) {

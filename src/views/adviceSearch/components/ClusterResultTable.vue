@@ -4,32 +4,32 @@
       <table v-if="showStandardColumns" class="result-table">
         <thead>
           <tr>
-            <th><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
-            <th>序号</th>
-            <th>建议编号</th>
-            <th>代表</th>
-            <th>标题</th>
-            <th>届次</th>
-            <th>代表团</th>
-            <th v-if="showCbxx">承办信息</th>
+            <th class="col-check"><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
+            <th class="col-seq">序号</th>
+            <th class="col-id">建议编号</th>
+            <th class="col-rep">代表</th>
+            <th class="col-title">标题</th>
+            <th class="col-session">届次</th>
+            <th class="col-delegation">代表团</th>
+            <th v-if="showCbxx" class="col-cbxx">承办信息</th>
             <th class="action-col">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(item, index) in pagedData" :key="item.id" :class="{ 'row-disabled': item.disabled }">
-            <td>
+            <td class="col-check">
               <input type="checkbox" :checked="selectedIds.includes(item.id)" :disabled="item.disabled"
                 @change="toggleRow(item.id, $event)" />
             </td>
-            <td>{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
-            <td>{{ item.id }}</td>
-            <td>{{ item.representative }}</td>
-            <td :title="item.title">{{ shortTitle(item.title) }}</td>
-            <td>{{ item.session }}</td>
-            <td>{{ item.delegation }}</td>
-            <td v-if="showCbxx" class="cbxx-col" :title="item.cbxx">{{ (item.cbxx && item.cbxx.length > 12) ? item.cbxx.slice(0, 12) + '...' : item.cbxx }}</td>
+            <td class="col-seq">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
+            <td class="col-id">{{ item.id }}</td>
+            <td class="col-rep">{{ item.representative }}</td>
+            <td class="col-title" :title="item.title">{{ shortTitle(item.title) }}</td>
+            <td class="col-session">{{ item.session }}</td>
+            <td class="col-delegation">{{ item.delegation }}</td>
+            <td v-if="showCbxx" class="col-cbxx" :title="item.cbxx">{{ (item.cbxx && item.cbxx.length > 12) ? item.cbxx.slice(0, 12) + '...' : item.cbxx }}</td>
             <td class="action-col">
-              <button class="btn btn-outline btn-sm action-btn" @click="onShowDetail(item)">详情</button>
+              <ActionButton @click="onShowDetail(item)">详情</ActionButton>
               <img v-if="item.disabled" class="toggle-state-icon" src="~@/assets/img/qiyong.svg" alt="启用"
                 title="点击启用" @click="enableRow(item)" />
               <img v-else class="toggle-state-icon" src="~@/assets/img/jinyong.svg" alt="禁用" title="点击禁用"
@@ -41,22 +41,22 @@
       <table v-else class="result-table result-table-compact">
         <thead>
           <tr>
-            <th><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
-            <th>序号</th>
-            <th>标题</th>
+            <th class="col-check"><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
+            <th class="col-seq">序号</th>
+            <th class="col-title">标题</th>
             <th class="action-col">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(item, index) in pagedData" :key="item.id" :class="{ 'row-disabled': item.disabled }">
-            <td>
+            <td class="col-check">
               <input type="checkbox" :checked="selectedIds.includes(item.id)" :disabled="item.disabled"
                 @change="toggleRow(item.id, $event)" />
             </td>
-            <td>{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
-            <td :title="item.title">{{ shortTitle(item.title) }}</td>
+            <td class="col-seq">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
+            <td class="col-title" :title="item.title">{{ shortTitle(item.title) }}</td>
             <td class="action-col">
-              <button class="btn btn-outline btn-sm action-btn" @click="onShowDetail(item)">详情</button>
+              <ActionButton @click="onShowDetail(item)">详情</ActionButton>
               <img v-if="item.disabled" class="toggle-state-icon" src="~@/assets/img/qiyong.svg" alt="启用"
                 title="点击启用" @click="enableRow(item)" />
               <img v-else class="toggle-state-icon" src="~@/assets/img/jinyong.svg" alt="禁用" title="点击禁用"
@@ -80,10 +80,11 @@
 
 <script>
 import EmptyState from './empty.vue'
+import ActionButton from '@/components/ActionButton.vue'
 const sourceList = ['jianyi', 'yian', 'yusuan']
 export default {
   name: 'ClusterResultTable',
-  components: { EmptyState },
+  components: { EmptyState, ActionButton },
   props: {
     tableData: { type: Array, default: () => [] },
     dataBase: { type: [String, Array], default: '' },
@@ -190,19 +191,35 @@ export default {
 }
 
 .result-table {
-  min-width: 1100px;
+  /* 容器比 min-width 宽时铺满容器，多出的宽度只由标题列吸收；更窄时按 min-width 撑开并横向滚动 */
+  width: 100%;
+  /* 固定列合计 776px（含内边距/边框）+ 标题基准宽 150px（含内边距/边框）= 943px */
+  min-width: 943px;
   border-collapse: collapse;
   font-size: 11px;
   table-layout: fixed;
 }
 
-.result-table-compact {
-  min-width: 500px;
+/* 列宽绑定到列的语义类名（不依赖列顺序）；fixed 布局以首行 th 宽度为准。
+   标题列（.col-title）刻意不设宽度：它是唯一弹性列，只在其它列撑不满表格宽度时补足差额。
+   注意：若给标题列设固定 width，剩余宽度会被按比例分摊到所有列，承办信息等固定列会跟着变宽 */
+.result-table .col-check { width: 60px; }
+.result-table .col-seq { width: 60px; }
+.result-table .col-id { width: 70px; }
+.result-table .col-rep { width: 70px; }
+.result-table .col-session { width: 70px; }
+.result-table .col-delegation { width: 70px; }
+.result-table .col-cbxx { width: 160px; }
+
+/* 标题 / 承办信息内容左对齐（表头保持居中） */
+.result-table td.col-title,
+.result-table td.col-cbxx {
+  text-align: left;
 }
 
-.result-table-compact td:nth-child(3) {
-  text-align: left;
-  width: 250px;
+/* 简表：列宽同样由语义类名控制；固定列合计 311px + 标题基准宽 250px（含内边距/边框）= 578px */
+.result-table-compact {
+  min-width: 578px;
 }
 
 .result-table th,
@@ -252,15 +269,6 @@ export default {
   z-index: 11;
   box-shadow: -4px 0 8px rgba(0, 0, 0, 0.06);
 }
-
-.result-table td:nth-child(1) { width: 60px; }
-.result-table td:nth-child(2) { width: 60px; }
-.result-table td:nth-child(3) { width: 70px; }
-.result-table td:nth-child(4) { width: 70px; }
-.result-table td:nth-child(5) { text-align: left; width: 150px; }
-.result-table td:nth-child(6) { width: 70px; }
-.result-table td:nth-child(7) { width: 70px; }
-.result-table td.cbxx-col { text-align: left; width: 100px; }
 
 /* 组件根节点：占满 result-content 的剩余高度，纵向 flex 布局 */
 .cluster-result-table {

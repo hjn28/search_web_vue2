@@ -57,11 +57,11 @@ export const getVitalFile = (userId) =>
 export const getTree = (fileId) =>
   httpGet({ url: API.task.getTree, params: { fileId } })
 /**
- * 根据result获取任务文件
- * @param {string} result
+ * 根据id获取任务文件
+ * @param {string} id
  */
-export const getFile = (result) =>
-  httpGet({ url: API.task.file, params: { fileId: result } })
+export const getFile = (id) =>
+  httpGet({ url: API.task.file, params: { taskId: id } })
 
 /**
  * 批量删除指定 ID 的任务

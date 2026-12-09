@@ -12,6 +12,7 @@
       :initial-tree="templateModal.initialTree"
       :initial-file-name="templateModal.initialFileName"
       :show-summary-options="templateModal.showSummaryOptions"
+      :qd-need-obj="templateModal.qdNeedObj"
       @save="onTemplateSave"
       @generate="onTemplateGenerate"
       @close="onTemplateClose"

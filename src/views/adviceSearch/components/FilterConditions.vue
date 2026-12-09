@@ -65,6 +65,77 @@
               <input v-model="selectedBh" class="optional-select" placeholder="请输入编号，以中文逗号或英文逗号分隔" type="text" />
             </div>
           </div>
+          <div class="optional-row">
+            <div class="optional-item">
+              <label class="optional-label">建议分类：</label>
+              <el-select
+                v-model="selectedPian"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onPianChange"
+              >
+                <el-option
+                  v-for="item in outlinePianOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </div>
+            <div class="optional-item">
+              <label class="optional-label">二级：</label>
+              <el-select
+                v-model="selectedZhang"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onZhangChange"
+              >
+                <el-option-group
+                  v-for="group in outlineZhangGroups"
+                  :key="group.value"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="item in group.children"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-option-group>
+              </el-select>
+            </div>
+            <div class="optional-item">
+              <label class="optional-label">三级：</label>
+              <el-select
+                v-model="selectedJie"
+                class="optional-el-select"
+                placeholder="请选择"
+                clearable
+                popper-append-to-body
+                popper-class="outline-tree-select-dropdown"
+                @change="onJieChange"
+              >
+                <el-option-group
+                  v-for="group in outlineJieGroups"
+                  :key="group.value"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="item in group.children"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-option-group>
+              </el-select>
+            </div>
+          </div>
         </div>
         <div v-if="selectedCategory === 'jianyi'" class="optional-controls outline-summary-filter">
           <!-- 重要文件下拉：十五五规划纲要为固定选项，其余为 getVitalFile 中 type === 1 的重要文件（label=gsmc，value=result） -->
@@ -435,19 +506,21 @@ export default {
 
     /* ==================== 重要文件下拉 ==================== */
     // 获取用户上传的重要文件列表（下拉数据来源）
-    // userId 取不到时不请求，下拉中仍保留固定的「十五五规划纲要」选项
+    // userId 取不到时与左侧重要文件弹窗保持一致回退到 1234，
+    // 避免登录信息尚未写入 localStorage 时下拉为空
     fetchVitalFiles() {
-      const userId = getUserId()
-      if (!userId || this.vitalFileLoading) return Promise.resolve()
+      const userId = getUserId() || '1234'
+      if (this.vitalFileLoading) return Promise.resolve()
       this.vitalFileLoading = true
       return getVitalFile(userId)
         .then(res => {
+          // 接口约定：code !== 0 视为失败；成功时 res.data 即重要文件数组
           if (res.code !== 0) {
             console.warn('获取重要文件列表失败：', res)
             return
           }
           const seen = {}
-          this.vitalFileOptions = res?.data
+          const files = res.data
             .map(row => this.normalizeVitalFileRow(row))
             .filter(file => {
               if (!file) return false
@@ -457,6 +530,10 @@ export default {
               seen[file.value] = true
               return true
             })
+          // 置顶记录（status === 1）排在最前，其余保持接口返回顺序
+          const pinned = files.filter(file => String(file.status) === '1')
+          const rest = files.filter(file => String(file.status) !== '1')
+          this.vitalFileOptions = pinned.concat(rest)
         })
         .catch(err => {
           console.warn('获取重要文件列表失败：', err)
@@ -472,15 +549,16 @@ export default {
     },
 
     // 重要文件行转下拉项（参照 AdviceClusterLeft 的重要文件列表）：
-    // 只取 type === 1（已完成）的数据；gsmc 作为展示名，result 作为下拉值，
-    // 选中后该值即作为 getTree 的 fileId 参数传给后端
+    // 只取 type === 1（已完成）的数据；arg 作为展示名，result 作为下拉值，
+    // 选中后该值即作为 getTree 的 fileId 参数传给后端；
+    // status 原样保留，用于把置顶（status === 1）的记录排到最前
     normalizeVitalFileRow(row) {
       if (!row || typeof row !== 'object') return null
       if (Number(row.type) !== 1) return null
       const label = String(row.arg || '').trim()
       const rawResult = row.result === undefined || row.result === null ? '' : String(row.result).trim()
       if (!label || !rawResult) return null
-      return { value: rawResult, label }
+      return { value: rawResult, label, status: row.status }
     },
 
     onVitalFileChange(value) {

@@ -130,7 +130,12 @@ export default {
       initialTree: [],
       initialFileName: '',
       /** 是否展示「按分类汇总原文内容」区块（从任务队列继续生成时置 false） */
-      showSummaryOptions: true
+      showSummaryOptions: true,
+      /**
+       * 任务队列查看任务时携带的 qdNeedObj（含 zhaiyao_type / tree / words）。
+       * 生成报告弹窗据此判断任务类型（zhaiyao_type === 'sww' 时禁用弹窗左侧区域）。
+       */
+      qdNeedObj: {}
     },
     /**
      * 「立即生成」的待处理载荷。
@@ -284,13 +289,14 @@ export default {
     },
 
     /* ==================== 统一目录模板弹窗 ==================== */
-    OPEN_TEMPLATE_MODAL(state, { mode, initialTree, initialFileName, showSummaryOptions }) {
+    OPEN_TEMPLATE_MODAL(state, { mode, initialTree, initialFileName, showSummaryOptions, qdNeedObj }) {
       state.templateModal = {
         visible: true,
         mode: mode || TEMPLATE_MODAL_MODE.report,
         initialTree: Array.isArray(initialTree) ? initialTree : [],
         initialFileName: initialFileName || '',
-        showSummaryOptions: showSummaryOptions !== false
+        showSummaryOptions: showSummaryOptions !== false,
+        qdNeedObj: qdNeedObj && typeof qdNeedObj === 'object' ? qdNeedObj : {}
       }
     },
     /**
@@ -409,7 +415,8 @@ export default {
             : isWordEdit
               ? source.wordFileName
               : '',
-        showSummaryOptions: options.showSummaryOptions
+        showSummaryOptions: options.showSummaryOptions,
+        qdNeedObj: options.qdNeedObj
       })
     },
     /**

@@ -186,17 +186,17 @@
               <el-table-column label="状态" min-width="150" align="center">
                 <template slot-scope="{ row }">
                   <el-tag
-                    v-if="row.status === '已完成'"
+                    v-if="row.statusText === '已完成'"
                     size="mini"
                     class="important-tag important-tag--status-done"
                   >已完成</el-tag>
                   <el-tag
-                    v-else-if="row.status === '处理中'"
+                    v-else-if="row.statusText === '处理中'"
                     size="mini"
                     class="important-tag important-tag--status-running"
                   >处理中</el-tag>
                   <el-tag
-                    v-else-if="row.status === '失败'"
+                    v-else-if="row.statusText === '失败'"
                     size="mini"
                     class="important-tag important-tag--status-failed"
                   >失败</el-tag>
@@ -207,10 +207,10 @@
                   >未知</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="90" align="center">
+              <el-table-column label="操作" width="140" align="center">
                 <template slot-scope="{ row }">
-                  <button class="important-open-btn" @click="openImportantFile(row)">详情</button>
-                  <button class="important-open-btn" @click="reTop(row.id)">置顶</button>
+                  <ActionButton @click="openImportantFile(row)">详情</ActionButton>
+                  <ActionButton :disabled="!canTopImportantFile(row)" @click="reTop(row)">置顶</ActionButton>
                 </template>
               </el-table-column>
             </el-table>
@@ -239,6 +239,7 @@ import TreeHelper from '../../../utils/classes/TreeHelper'
 import CitationView from './CitationView.vue'
 import FilterConditions from './FilterConditions.vue'
 import MaskEditor from './MaskEditor.vue'
+import ActionButton from '@/components/ActionButton.vue'
 import { mapState, mapGetters } from 'vuex'
 import { pinyin } from 'pinyin-pro'
 import { TEMPLATE_MODAL_MODE, VIEW_MODE } from '../../../store/modules/adviceCluster'
@@ -286,7 +287,7 @@ function flattenTree(nodes, depth = 0, result = []) {
 
 export default {
   name: 'AdviceClusterLeft',
-  components: { CitationView, FilterConditions, MaskEditor },
+  components: { CitationView, FilterConditions, MaskEditor, ActionButton },
   data() {
     return {
       /* ---- 输入与筛选条件 ---- */
@@ -861,23 +862,27 @@ export default {
             this.showAlert(this.getApiMessage(res, '重要文件列表获取失败，请重试'))
             return
           }
-          this.importantFiles = this.extractImportantFileRows(res).map((row, index) => {
+          // status 在接口中表示置顶标记（1=置顶），必须原样保留用于排序；
+          // 状态列展示改用 statusText（由 type 映射：1 已完成 / 2、3 处理中 / 4 失败）
+          const statusMap = {
+            1: '已完成',
+            2: '处理中',
+            3: '处理中',
+            4: '失败'
+          }
+          const files = this.extractImportantFileRows(res).map(row => {
             const name = String(row.arg || row.file_name || row.name || '').trim()
-            const statusMap = {
-              1: '已完成',
-              2: '处理中',
-              3: '处理中',
-              4: '失败'
-            }
             return {
               ...row,
               id: row.id || '',
               taskId: row.id || '',
               name,
               submitTime: row.time || '',
-              status: statusMap[row.type] || '未知'
+              statusText: statusMap[String(row.type)] || '未知'
             }
           }).filter(file => file.name)
+          // 置顶记录（status === 1）排在最前，其余保持接口返回顺序
+          this.importantFiles = this.sortImportantFiles(files)
         })
         .catch(() => {
           this.showAlert('重要文件列表获取失败，请重试')
@@ -894,16 +899,48 @@ export default {
       }
       return unwrap(res && res.data !== undefined ? res.data : res)
     },
+    /** 置顶记录（status === 1）排在最前；其余保持原有顺序（拆分两段，避免 sort 调整同序项） */
+    sortImportantFiles(files) {
+      const pinned = []
+      const rest = []
+      ;(files || []).forEach(file => {
+        if (String(file.status) === '1') pinned.push(file)
+        else rest.push(file)
+      })
+      return pinned.concat(rest)
+    },
+    /** 只有已完成（type === 1）的重要文件支持置顶 */
+    canTopImportantFile(row) {
+      return String(row && row.type) === '1'
+    },
     openImportantFile(file) {
       this.$store.commit('adviceCluster/SET_IMPORTANT_FILE', file)
       this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.importantFile)
       this.closeImportantFiles()
     },
-    reTop(id) {
-      updateVitalTask({ taskId: id }).then(res => {
-        if (res.code !== 0) return null
-        this.fetchImportantFiles()
-      })
+    /**
+     * 点击置顶：仅 type === 1 的置顶按钮可点击。
+     * 接口成功后先把当前记录 status 置为 1 并重排、让置顶记录立即排到第一位，
+     * 再重新拉取列表与服务端数据同步。
+     */
+    reTop(row) {
+      if (!row || !row.id || !this.canTopImportantFile(row)) return
+      return updateVitalTask({ taskId: row.id })
+        .then(res => {
+          if (!this.isApiSuccess(res)) {
+            this.showAlert(this.getApiMessage(res, '置顶失败，请重试'))
+            return
+          }
+          this.importantFiles = this.sortImportantFiles(
+            this.importantFiles.map(file =>
+              file.id === row.id ? { ...file, status: 1 } : file
+            )
+          )
+          this.fetchImportantFiles()
+        })
+        .catch(() => {
+          this.showAlert('置顶失败，请重试')
+        })
     },
     closeImportantFileDetail() {
       this.importantSelectedFile = null
@@ -1312,14 +1349,12 @@ export default {
   font-size: 14px;
   line-height: 1.8;
 }
-.important-open-btn {
-  border: none;
-  background: transparent;
-  color: var(--primary-red, #c40000);
-  cursor: pointer;
+/* 重要文件操作列：与任务队列一致的详情/置顶按钮间距 */
+.important-file-list .action-btn {
+  margin-right: 6px;
 }
-.important-open-btn:hover {
-  text-decoration: underline;
+.important-file-list .action-btn:last-child {
+  margin-right: 0;
 }
 :deep(.important-tag) {
   border-radius: 12px;

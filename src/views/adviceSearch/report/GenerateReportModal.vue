@@ -229,7 +229,12 @@ export default {
     /** 打开时的初始文件名 */
     initialFileName: { type: String, default: '' },
     /** 是否展示「按分类汇总原文内容」区块（从汇总要点结果继续生成报告时置 false） */
-    showSummaryOptions: { type: Boolean, default: true }
+    showSummaryOptions: { type: Boolean, default: true },
+    /**
+     * 任务队列查看任务时传入的 qdNeedObj（含 zhaiyao_type 等）。
+     * 生成报告弹窗据此识别十五五任务（zhaiyao_type === 'sww'），禁用左侧区域。
+     */
+    qdNeedObj: { type: Object, default: () => ({}) }
   },
   data() {
     return {
@@ -322,11 +327,21 @@ export default {
       return [summaryOptionCurrent, summaryOptionPlan]
     },
     /**
-     * 选中「按照十五五规划纲要归类」时，目录由规划纲要树决定，
+     * 任务队列中的十五五任务（qdNeedObj.zhaiyao_type === 'sww'）：
+     * 目录由规划纲要树决定，与弹窗左侧目录无关。
+     */
+    isSwwTask() {
+      return this.isReportMode && String((this.qdNeedObj && this.qdNeedObj.zhaiyao_type) || '') === 'sww'
+    },
+    /**
+     * 选中「按照十五五规划纲要归类」或任务本身是十五五任务时，目录由规划纲要树决定，
      * 左侧的文件上传与目录编辑/目录结构两块区域禁用。
      */
     leftAreasDisabled() {
-      return this.isReportMode && this.showSummaryOptions && this.selectedOption === summaryPlan
+      return (
+        (this.isReportMode && this.showSummaryOptions && this.selectedOption === summaryPlan) ||
+        this.isSwwTask
+      )
     },
     reportGridItems() {
       return reportGridItems
@@ -421,7 +436,9 @@ export default {
       // 权限判断（预工委/代工委）依赖最新的 userInfo。
       this.userInfo = this.getLocalStorageJSON('userInfo') || {}
       this.fileName = this.initialFileName || ''
-      this.treeData = this.normalizeTree(this.initialTree)
+      // 十五五任务的目录由规划纲要树决定：清空弹窗左侧目录并禁用
+      this.treeData = this.isSwwTask ? [] : this.normalizeTree(this.initialTree)
+      if (this.isSwwTask) this.fileName = ''
       this.treeBeforePlan = this.normalizeTree(this.treeData)
       const first = this.visibleNodesList[0]
       if (first) {

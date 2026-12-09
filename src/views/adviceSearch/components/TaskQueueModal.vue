@@ -50,13 +50,18 @@
                 <el-tag v-show="item.status === '2'" size="mini" class="task-tag task-tag--status-failed">失败</el-tag>
               </td>
               <td class="task-action-cell">
-                <button class="btn btn-outline btn-sm action-btn" @click="handleDelete(item.id)" :disabled="item.status === '0' || isDeleting(item.id)">
-                  {{ isDeleting(item.id) ? '删除' : '删除' }}
-                </button>
-                <button class="btn btn-outline btn-sm action-btn" @click="handleView(item)" :disabled="detailLoading || !!exportingTaskId || item.status === '0' || item.status === '2'">查看</button>
-                <button class="btn btn-outline btn-sm action-btn" @click="handleExport(item)" :disabled="detailLoading || !!exportingTaskId || item.status === '0' || item.status === '2'">
-                  {{ isExporting(item.id) ? '导出' : '导出' }}
-                </button>
+                <ActionButton
+                  :disabled="item.status === '0' || isDeleting(item.id)"
+                  @click="handleDelete(item.id)"
+                >删除</ActionButton>
+                <ActionButton
+                  :disabled="detailLoading || !!exportingTaskId || item.status === '0' || item.status === '2'"
+                  @click="handleView(item)"
+                >查看</ActionButton>
+                <ActionButton
+                  :disabled="detailLoading || !!exportingTaskId || item.status === '0' || item.status === '2'"
+                  @click="handleExport(item)"
+                >导出</ActionButton>
               </td>
             </tr>
           </tbody>
@@ -67,8 +72,11 @@
 </template>
 
 <script>
+import ActionButton from '@/components/ActionButton.vue'
+
 export default {
   name: 'TaskQueueModal',
+  components: { ActionButton },
   props: {
     visible: { type: Boolean, default: false },
     items: { type: Array, default: () => [] },
@@ -113,7 +121,15 @@ export default {
     },
     handleView(item) {
       if (this.detailLoading) return
-      this.$emit('view-detail', { id: item.id, type: item.type, words: item.qdNeedObj && item.qdNeedObj.words, tree: item.qdNeedObj && item.qdNeedObj.tree })
+      const qdNeedObj = item.qdNeedObj || {}
+      this.$emit('view-detail', {
+        id: item.id,
+        type: item.type,
+        words: qdNeedObj.words,
+        tree: qdNeedObj.tree,
+        // 完整 qdNeedObj 透传给生成报告弹窗（判断 zhaiyao_type 是否为 sww）
+        qdNeedObj
+      })
     },
     handleExport(item) {
       if (this.detailLoading || this.exportingTaskId || item.status === '0' || item.status === '2') return
