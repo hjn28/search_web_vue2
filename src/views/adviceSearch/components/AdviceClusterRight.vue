@@ -15,6 +15,61 @@
       @export-task="onTaskExport"
     />
 
+    <!-- ---- 每日建议情况 任务弹窗（沿用重要文件弹窗风格） ---- -->
+    <div v-if="dailyProposalDialogVisible" class="daily-proposal-mask" @click="closeDailyProposalDialog"></div>
+    <div
+      v-if="dailyProposalDialogVisible"
+      class="daily-proposal-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="每日建议情况"
+    >
+      <div class="daily-proposal-header">
+        <div class="daily-proposal-title">每日建议情况</div>
+        <button class="daily-proposal-close" title="关闭" @click="closeDailyProposalDialog">×</button>
+      </div>
+      <div class="daily-proposal-body">
+        <div class="daily-proposal-row">
+          <label class="daily-proposal-label">届次：</label>
+          <el-select
+            v-model="dailyProposalSession"
+            class="daily-proposal-control"
+            placeholder="请选择届次"
+            :loading="dailyProposalSessionsLoading"
+            @change="onDailyProposalSessionChange"
+          >
+            <el-option
+              v-for="session in dailyProposalSessions"
+              :key="session.value"
+              :label="session.label"
+              :value="session.value"
+            />
+          </el-select>
+        </div>
+        <div class="daily-proposal-row">
+          <label class="daily-proposal-label">日期：</label>
+          <el-date-picker
+            v-model="dailyProposalDate"
+            class="daily-proposal-control"
+            type="date"
+            format="MM-dd"
+            placeholder="请选择月日"
+            :disabled="!dailyProposalSession || dailyProposalSessionsLoading"
+            :picker-options="dailyProposalDatePickerOptions"
+          />
+        </div>
+      </div>
+      <div class="daily-proposal-footer">
+        <button type="button" class="btn btn-outline btn-sm" @click="closeDailyProposalDialog">取消</button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          :disabled="dailyProposalSubmitting"
+          @click="submitDailyProposalTask"
+        >{{ dailyProposalSubmitting ? '提交中...' : '提交' }}</button>
+      </div>
+    </div>
+
     <!-- ---- 流程图 / 使用手册预览 ---- -->
     <div class="preview-mask" :class="{ show: previewVisible }" @click="closePreview"></div>
     <div class="preview-modal" :class="{ show: previewVisible }">
@@ -193,6 +248,7 @@ import TreeHelper from '../../../utils/classes/TreeHelper'
 import EditableReportStore from '../utils/EditableReportStore'
 import { mapState, mapGetters } from 'vuex'
 import { TEMPLATE_MODAL_MODE, VIEW_MODE } from '../../../store/modules/adviceCluster'
+import '../../../utils/congressSession'
 import {
   ReportOption,
   validReportOptions,
@@ -270,6 +326,12 @@ export default {
       taskQueueItems: [],
       refreshing: false,
       deletingTaskIds: [],
+      dailyProposalDialogVisible: false,
+      dailyProposalSessions: [],
+      dailyProposalSessionsLoading: false,
+      dailyProposalSession: '',
+      dailyProposalDate: '',
+      dailyProposalSubmitting: false,
       /** 当前是否从任务队列进入生成报告流程 */
       generateReportFromTaskQueue: false,
       taskQueueReportTree: [],
@@ -339,6 +401,12 @@ export default {
       return Array.isArray(this.resultDataBase)
         ? this.resultDataBase.includes('jianyi')
         : this.resultDataBase === 'jianyi'
+    },
+    dailyProposalDatePickerOptions() {
+      const year = window.getCongressSessionYear(this.dailyProposalSession)
+      return {
+        disabledDate: date => !year || date.getFullYear() !== year
+      }
     }
   },
   watch: {
@@ -471,9 +539,87 @@ export default {
       this.previewTitle = '综合分析功能说明手册'
       this.previewVisible = true
     },
-    /** 每日建议情况：右侧整栏展示 data/dailyProposals.json 生成的建议专报 */
-    dailyProposals() {
-      this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.dailyProposals)
+    closeDailyProposalDialog() {
+      if (this.dailyProposalSubmitting) return
+      this.dailyProposalDialogVisible = false
+    },
+    /** 打开每日建议情况任务参数弹窗 */
+    async dailyProposals() {
+      this.dailyProposalDialogVisible = true
+      if (this.dailyProposalSessions.length || this.dailyProposalSessionsLoading) return
+
+      this.dailyProposalSessionsLoading = true
+      try {
+        const sessions = await window.getCongressSessionList()
+        if (!sessions.length) throw new Error('当前届次无效')
+        this.dailyProposalSessions = sessions
+        this.dailyProposalSession = sessions[0].value
+        this.dailyProposalDate = this.buildDateForSession(this.dailyProposalSession)
+      } catch (err) {
+        console.error('获取每日建议情况届次失败：', err)
+        this.$message({ type: 'error', message: '获取届次失败，请稍后重试' })
+      } finally {
+        this.dailyProposalSessionsLoading = false
+      }
+    },
+    buildDateForSession(session, previousDate) {
+      const year = window.getCongressSessionYear(session)
+      if (!year) return null
+
+      const previous = previousDate instanceof Date && !Number.isNaN(previousDate.getTime())
+        ? previousDate
+        : new Date()
+      const month = previous.getMonth() + 1
+      const lastDay = new Date(year, month, 0).getDate()
+      const day = Math.min(previous.getDate(), lastDay)
+      return new Date(
+        year,
+        month - 1,
+        day
+      )
+    },
+    onDailyProposalSessionChange(session) {
+      this.dailyProposalDate = this.buildDateForSession(session, this.dailyProposalDate)
+    },
+    formatDailyProposalDate(date) {
+      if (!(date instanceof Date) || Number.isNaN(date.getTime())) return ''
+      const twoDigits = value => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
+    },
+    async submitDailyProposalTask() {
+      if (this.dailyProposalSubmitting) return
+      if (!this.dailyProposalSession || !this.dailyProposalDate) {
+        this.$message({ type: 'warning', message: '请选择届次和日期' })
+        return
+      }
+
+      const type = 4
+      const date = this.formatDailyProposalDate(this.dailyProposalDate)
+      if (!date) {
+        this.$message({ type: 'warning', message: '请选择有效日期' })
+        return
+      }
+      const session = this.dailyProposalSession
+      this.dailyProposalSubmitting = true
+      try {
+        const res = await searchZFZhaiyao({
+          userId: this.userId || '1234',
+          type,
+          aiObj: { date, session },
+          qdNeedObj: { date, session, type }
+        })
+        if (res && res.code === apiCode.ok) {
+          this.dailyProposalDialogVisible = false
+          this.$message({ type: 'success', message: res.data || '每日建议情况任务已提交' })
+        } else {
+          this.$message({ type: 'error', message: (res && res.message) || '每日建议情况任务提交失败' })
+        }
+      } catch (err) {
+        console.error('每日建议情况任务提交失败：', err)
+        this.$message({ type: 'error', message: '每日建议情况任务提交失败' })
+      } finally {
+        this.dailyProposalSubmitting = false
+      }
     },
     closePreview() {
       this.previewVisible = false
@@ -1363,5 +1509,106 @@ export default {
 
 .result-header .btn {
   margin-left: 8px;
+}
+
+/* ---- 每日建议情况弹窗（沿用重要文件弹窗风格） ---- */
+.daily-proposal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1998;
+  background: rgba(0, 0, 0, 0.35);
+}
+.daily-proposal-modal {
+  position: fixed;
+  z-index: 1999;
+  left: 50%;
+  top: 20%;
+  width: min(480px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+.daily-proposal-header {
+  position: relative;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 52px 0 20px;
+  border-bottom: 1px solid #e8e8e8;
+}
+.daily-proposal-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+.daily-proposal-close {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 26px;
+  line-height: 26px;
+  color: #999;
+  cursor: pointer;
+}
+.daily-proposal-close:hover {
+  color: var(--primary-red);
+}
+.daily-proposal-body {
+  padding: 26px 32px 8px;
+}
+.daily-proposal-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.daily-proposal-label {
+  width: 64px;
+  flex-shrink: 0;
+  padding-right: 10px;
+  box-sizing: border-box;
+  font-size: 14px;
+  color: #444;
+  text-align: right;
+}
+.daily-proposal-control {
+  flex: 1;
+  min-width: 0;
+}
+.daily-proposal-modal :deep(.el-input__inner) {
+  height: 32px;
+  line-height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-color);
+}
+.daily-proposal-modal :deep(.el-input__icon) {
+  line-height: 32px;
+}
+.daily-proposal-modal :deep(.el-date-editor.el-input) {
+  width: 100%;
+}
+.daily-proposal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 24px 16px;
+  border-top: 1px solid #e8e8e8;
+}
+.daily-proposal-footer .btn {
+  margin-left: 10px;
+  min-width: 64px;
 }
 </style>

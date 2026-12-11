@@ -95,12 +95,18 @@ export default {
     },
     taskWordDisplay(item) {
       const qdNeedObj = item && item.qdNeedObj
+      if (String(qdNeedObj && qdNeedObj.type) === '4') {
+        return [qdNeedObj.session, qdNeedObj.date].filter(Boolean).join(' ')
+      }
       const zhaiyaoType = qdNeedObj ? String(qdNeedObj.zhaiyao_type || '') : ''
       if (zhaiyaoType === 'sww' || zhaiyaoType === 'yfp') return '十五五'
       return this.taskWordText(item)
     },
     taskTypeText(item) {
-      return String(item && item.type) === '1' ? '汇总要点' : '分析报告'
+      const type = String(item && item.type)
+      if (type === '1') return '汇总要点'
+      if (type === '4') return '每日建议情况'
+      return '分析报告'
     },
     taskTypeTagClass(item) {
       return String(item && item.type) === '1' ? 'task-tag--summary' : 'task-tag--overview'

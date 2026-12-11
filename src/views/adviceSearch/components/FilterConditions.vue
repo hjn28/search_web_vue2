@@ -294,7 +294,8 @@
 
 <script>
 import SearchHelper from '../../../utils/classes/SearchHelper'
-import { getjc, getProposalCategoryList } from '../../../api/zhaiyao'
+import { getProposalCategoryList } from '../../../api/zhaiyao'
+import '../../../utils/congressSession'
 import { getSearchTree } from '../../../api/login'
 import { getVitalFile, getTree } from '../../../api/zytask'
 import { ensureBzSession, doBzLogin, getUserId } from '../../../utils/session'
@@ -990,49 +991,21 @@ export default {
     /* ==================== 接口请求 ==================== */
     // 获取届次
     fetchSessionInfo() {
-      getjc().then(res => {
-        if (res?.data && res.result === 0) {
-          const { jh, ch } = res.data
-          const options = this.buildSessionOptions(jh, ch)
-          if (!options.length) {
-            console.error('获取届次信息失败：响应中的jh/ch无效')
-            this.fetchKeyProposal()
-            return
-          }
-          this.jieci = `${jh}-${ch}`
-          this.dynamicSessionOptions = options
-          if (!this.sessionSelectionTouched) {
-            this.selectedSession = [this.jieci]
-          }
+      window.getCongressSessionList().then(options => {
+        if (!options.length) {
+          console.error('获取届次信息失败：响应中的jh/ch无效')
           this.fetchKeyProposal()
-        } else {
-          console.error('获取届次信息失败')
+          return
         }
+        this.jieci = options[0].value
+        this.dynamicSessionOptions = options
+        if (!this.sessionSelectionTouched) {
+          this.selectedSession = [this.jieci]
+        }
+        this.fetchKeyProposal()
       }).catch(err => {
         console.error('获取届次信息请求异常：', err)
       })
-    },
-
-    buildSessionOptions(jh, ch) {
-      const currentJH = Number(jh)
-      const currentCH = Number(ch)
-      if (
-        !Number.isInteger(currentJH) || currentJH < 1 ||
-        !Number.isInteger(currentCH) || currentCH < 1 || currentCH > 5
-      ) {
-        return []
-      }
-
-      const firstJH = Math.max(1, currentJH - 1)
-      const sessions = []
-      for (let sessionJH = firstJH; sessionJH <= currentJH; sessionJH += 1) {
-        const lastCH = sessionJH === currentJH ? currentCH : 5
-        for (let sessionCH = 1; sessionCH <= lastCH; sessionCH += 1) {
-          const value = `${sessionJH}-${sessionCH}`
-          sessions.push({ value, label: value })
-        }
-      }
-      return SearchHelper.sortSessionsDesc(sessions)
     },
 
     // 获取重点议题（依赖届次数据已就绪）

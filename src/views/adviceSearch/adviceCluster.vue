@@ -198,8 +198,14 @@ export default {
   z-index: 10000 !important;
 }
 
+/* 自定义弹窗（z-index 约 2000）内的 Select / DatePicker 下拉面板需要更高层级 */
+.el-select-dropdown,
+.el-picker-panel {
+  z-index: 10002 !important;
+}
+
 .el-message-box__wrapper {
-  z-index: 10001 !important;
+  z-index: 10003 !important;
 }
 
 .task-queue-mask {
