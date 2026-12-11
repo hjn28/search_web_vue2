@@ -1279,3 +1279,15 @@
 - 原始提示词：界面按照重要文件打开的界面风格展示；目前展示的太丑了；内容也要按照表单的样式展示呀；届次对应选择；日期对应日期下拉框
 - 接收时间：2026-12-09 18:15:31
 - 处理状态：处理中
+
+## 2026-12-11
+### 17:47:01
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\report\dailyProposals.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 任务队列中加入了每日建议情况，type为4的时候是每日建议情况；点击查看的时候判定type为4的时候，渲染到dailyProposals.vue这个文件；
+- 接收时间：2026-12-11 17:47:01
+- 处理状态：已完成
+- 执行说明：任务队列点击查看时判定 type=4，读取任务返回数据并切换到每日建议情况视图，由 dailyProposals.vue 通过 data prop 渲染（本地 JSON 仅作无数据时的兜底）。
+### 17:50:13
+- 原始提示词：单独走每日建议情况导出逻辑；单独创建一个导出方式；
+- 接收时间：2026-12-11 17:50:13
+- 处理状态：已完成
+- 执行说明：新增独立的导出方法 DataExporter.exportDailyProposalsReport 及组件入口 exportDailyProposals，type=4 任务队列导出与页面「导出每日建议情况」按钮均走该逻辑，输出 .docx（标题/引言/段落/表格/图表）。

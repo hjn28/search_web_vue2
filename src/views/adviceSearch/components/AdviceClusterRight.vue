@@ -157,6 +157,11 @@
         <div v-else-if="actionBarViewMode === viewModeEnum.importantFile" class="detail-header-actions">
           <button class="btn btn-outline btn-sm" @click="backToTable">返回</button>
         </div>
+        <div v-else-if="actionBarViewMode === viewModeEnum.dailyProposals" class="detail-header-actions">
+          <button class="btn btn-outline btn-sm" @click="backToTable">返回列表</button>
+          <button class="btn btn-outline btn-sm" @click="rwdlQuery">任务队列</button>
+          <button class="btn btn-outline btn-sm" @click="exportDailyProposals">导出每日建议情况</button>
+        </div>
         <div v-else class="detail-header-actions">
           <button class="btn btn-outline btn-sm" @click="backToTable">返回列表</button>
         </div>
@@ -200,8 +205,12 @@
           <div class="important-file-right-title">{{ importantFile && importantFile.name }}</div>
           <div v-loading="importantContentLoading" class="important-file-right-content" v-html="importantFileHtml"></div>
         </div>
-        <!-- 每日建议情况（建议专报） -->
-        <DailyProposals v-else-if="viewMode === viewModeEnum.dailyProposals" />
+        <!-- 每日建议情况（建议专报）：数据来自任务队列查看（type=4） -->
+        <DailyProposals
+          v-else-if="viewMode === viewModeEnum.dailyProposals"
+          ref="dailyProposals"
+          :data="dailyProposalsResult"
+        />
         <DetailView v-else :detail="detail" @back="backToTable" />
       </div>
     </div>
@@ -332,6 +341,8 @@ export default {
       dailyProposalSession: '',
       dailyProposalDate: '',
       dailyProposalSubmitting: false,
+      /** 任务队列 type=4 查看时返回的每日建议情况数据（null 表示未从任务进入） */
+      dailyProposalsResult: null,
       /** 当前是否从任务队列进入生成报告流程 */
       generateReportFromTaskQueue: false,
       taskQueueReportTree: [],
@@ -1052,8 +1063,21 @@ export default {
           this.$message && this.$message({ message: res.message || '查询任务结果失败', type: 'error' })
           return
         }
-        this.jljgzsData = res.data?.data || []
         if (!exportAfterRender) this.taskQueueVisible = false
+        // 每日建议情况（type=4）：任务结果交给 DailyProposals 渲染，导出走独立逻辑
+        if (String(type) === '4') {
+          const result = res.data
+          this.dailyProposalsResult = Array.isArray(result)
+            ? result
+            : (result && Array.isArray(result.data) ? result.data : [])
+          this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.dailyProposals)
+          if (exportAfterRender) {
+            await this.$nextTick()
+            await this.exportDailyProposals()
+          }
+          return
+        }
+        this.jljgzsData = res.data?.data || []
         if (String(type) === '1') {
           this.currentSummaryType = summaryType.digest
           this.handleZhaiyaoResult(res.data?.data)
@@ -1195,49 +1219,76 @@ export default {
         renderNodes: this.zsbgRenderNodes,
         captureChartImage: async idx => {
           const wrap = this.$el && this.$el.querySelector(`.zsbg-chart-block[data-export-chart-index="${idx}"]`)
-          if (!wrap) return null
-          await this.$nextTick()
-          await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
-          const chartDom = wrap.querySelector('.chart-canvas') || wrap.querySelector('[ref="chartRef"]')
-          if (!chartDom) return null
-          let instance = echarts.getInstanceByDom(chartDom)
-          if (!instance) {
-            const anyCanvas = chartDom.querySelector('canvas') || wrap.querySelector('canvas')
-            if (anyCanvas && anyCanvas.parentElement) instance = echarts.getInstanceByDom(anyCanvas.parentElement)
-          }
-          if (instance) {
-            instance.dispatchAction({ type: 'downplay' })
-            instance.dispatchAction({ type: 'hideTip' })
-            await new Promise(resolve => window.setTimeout(resolve, 16))
-            instance.resize()
-            const base64 = instance.getDataURL({ type: 'png', pixelRatio: 3, backgroundColor: '#fff', excludeComponents: ['toolbox'] })
-            if (base64 && base64.length > 50) {
-              const rawWidth = instance.getWidth() || chartDom.offsetWidth || 600
-              const rawHeight = instance.getHeight() || chartDom.offsetHeight || 320
-              const enhanced = await this.enhanceChartImage(base64)
-              if (enhanced) {
-                return { imageDataUrl: enhanced.dataUrl || enhanced, width: enhanced.width || rawWidth, height: enhanced.height || rawHeight }
-              }
-              return { imageDataUrl: base64, width: rawWidth, height: rawHeight }
-            }
-          }
-          const canvas = wrap.querySelector('canvas')
-          if (canvas && canvas.toDataURL) {
-            const url = canvas.toDataURL('image/png')
-            if (url && url.length > 50) {
-              const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 0, height: 0 }
-              return {
-                imageDataUrl: url,
-                width: Math.round(rect.width) || canvas.width || 600,
-                height: Math.round(rect.height) || canvas.height || 320
-              }
-            }
-          }
-          return null
+          return this.captureChartImageFromWrap(wrap)
         },
         addHistory: (t, c) => this.addHistory(t, c),
         showAlert: this.showAlert
       })
+    },
+
+    /* ==================== 导出每日建议情况（独立逻辑） ==================== */
+    async exportDailyProposals() {
+      const view = this.$refs.dailyProposals
+      if (!view || typeof view.getExportData !== 'function') {
+        this.showAlert('暂无每日建议情况数据可导出')
+        return
+      }
+      const exportData = view.getExportData()
+      await DataExporter.exportDailyProposalsReport({
+        title: exportData.title,
+        introParagraphs: exportData.introParagraphs,
+        renderNodes: exportData.nodes,
+        captureChartImage: async idx => {
+          const root = view.$el
+          const wrap = root && root.querySelector(`.dp-chart-block[data-export-chart-index="${idx}"]`)
+          return this.captureChartImageFromWrap(wrap)
+        },
+        addHistory: (t, c) => this.addHistory(t, c),
+        showAlert: this.showAlert
+      })
+    },
+
+    /** 从图表容器 DOM 捕获 ECharts 图片（分析报告 / 每日建议情况导出共用） */
+    async captureChartImageFromWrap(wrap) {
+      if (!wrap) return null
+      await this.$nextTick()
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+      const chartDom = wrap.querySelector('.chart-canvas') || wrap.querySelector('[ref="chartRef"]')
+      if (!chartDom) return null
+      let instance = echarts.getInstanceByDom(chartDom)
+      if (!instance) {
+        const anyCanvas = chartDom.querySelector('canvas') || wrap.querySelector('canvas')
+        if (anyCanvas && anyCanvas.parentElement) instance = echarts.getInstanceByDom(anyCanvas.parentElement)
+      }
+      if (instance) {
+        instance.dispatchAction({ type: 'downplay' })
+        instance.dispatchAction({ type: 'hideTip' })
+        await new Promise(resolve => window.setTimeout(resolve, 16))
+        instance.resize()
+        const base64 = instance.getDataURL({ type: 'png', pixelRatio: 3, backgroundColor: '#fff', excludeComponents: ['toolbox'] })
+        if (base64 && base64.length > 50) {
+          const rawWidth = instance.getWidth() || chartDom.offsetWidth || 600
+          const rawHeight = instance.getHeight() || chartDom.offsetHeight || 320
+          const enhanced = await this.enhanceChartImage(base64)
+          if (enhanced) {
+            return { imageDataUrl: enhanced.dataUrl || enhanced, width: enhanced.width || rawWidth, height: enhanced.height || rawHeight }
+          }
+          return { imageDataUrl: base64, width: rawWidth, height: rawHeight }
+        }
+      }
+      const canvas = wrap.querySelector('canvas')
+      if (canvas && canvas.toDataURL) {
+        const url = canvas.toDataURL('image/png')
+        if (url && url.length > 50) {
+          const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 0, height: 0 }
+          return {
+            imageDataUrl: url,
+            width: Math.round(rect.width) || canvas.width || 600,
+            height: Math.round(rect.height) || canvas.height || 320
+          }
+        }
+      }
+      return null
     },
     enhanceChartImage(base64) {
       if (!base64) return Promise.resolve(null)

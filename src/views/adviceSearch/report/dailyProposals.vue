@@ -44,7 +44,7 @@
         </div>
 
         <!-- otherData → 图表：按 props.type 选择渲染组件 -->
-        <div v-else-if="node.type === 'chart'" class="dp-chart-block">
+        <div v-else-if="node.type === 'chart'" class="dp-chart-block" :data-export-chart-index="index">
           <component :is="node.component" v-bind="node.props" />
         </div>
       </div>
@@ -56,7 +56,9 @@
 /**
  * 每日建议情况（建议专报）
  *
- * 数据来源：../data/dailyProposals.json
+ * 数据来源：
+ *   ① 任务队列（type=4）查看任务结果时，由父组件通过 data 传入任务返回的数据；
+ *   ② 未传入 data 时，使用本地样例 ../data/dailyProposals.json。
  * 渲染规则：
  *   1. 第一项的 name 作为文档标题（居中），其 content 作为正文引言；
  *   2. 从数组第二项开始渲染章节：name → 一级标题，content → 正文段落；
@@ -78,25 +80,51 @@ const DEFAULT_TITLE = '每日建议情况'
 export default {
   name: 'DailyProposals',
   components: { BarChartWithTable, MapChart, CircleChart },
+  props: {
+    /**
+     * 任务返回的每日建议情况数据。
+     * 为 null/undefined 时使用本地样例；传入后（即使为空数组）以传入数据为准。
+     */
+    data: { type: [Array, Object], default: null }
+  },
   computed: {
+    /** 统一数据源：优先使用任务返回的数据，兼容 { data: [...] } 包裹结构 */
+    proposalList() {
+      const source = this.data
+      if (source === null || source === undefined) return PROPOSAL_LIST
+      if (Array.isArray(source)) return source
+      return Array.isArray(source.data) ? source.data : []
+    },
     hasData() {
-      return PROPOSAL_LIST.length > 0
+      return this.proposalList.length > 0
     },
     /** 文档标题：数据第一项的 name */
     title() {
-      const first = PROPOSAL_LIST[0]
+      const first = this.proposalList[0]
       return String((first && first.name) || '').trim() || DEFAULT_TITLE
     },
     /** 正文引言：数据第一项的 content */
     introParagraphs() {
-      return this.extractParagraphs(PROPOSAL_LIST[0] && PROPOSAL_LIST[0].content)
+      return this.extractParagraphs(this.proposalList[0] && this.proposalList[0].content)
     },
     /** 章节渲染节点：从数组第二项开始，按层级拍平 */
     renderNodes() {
-      return this.buildNodes(PROPOSAL_LIST.slice(1))
+      return this.buildNodes(this.proposalList.slice(1))
     }
   },
   methods: {
+    /**
+     * 供父组件导出时读取：标题、引言段落与拍平后的渲染节点。
+     * 节点中的 chart 项与模板里的 data-export-chart-index 一一对应。
+     */
+    getExportData() {
+      return {
+        title: this.title,
+        introParagraphs: this.introParagraphs,
+        nodes: this.renderNodes
+      }
+    },
+
     /** content → 纯文本段落（兼容字符串与 { keypoints, tally } 结构） */
     extractParagraphs(content) {
       return ReportBuilder.normalizeContent(content)

@@ -519,6 +519,167 @@ class DataExporter {
   }
 
   /**
+   * 导出每日建议情况为 .docx（独立于分析报告导出）
+   *
+   * 入参：
+   *   title           文档标题（居中，宋体加粗）
+   *   introParagraphs 正文引言段落
+   *   renderNodes     DailyProposals 拍平后的渲染节点（heading / paragraph /
+   *                   named-paragraph / named-title / count-table / chart）
+   *   captureChartImage 图表截图回调：(idx) => Promise<{ imageDataUrl, width, height }>
+   */
+  static async exportDailyProposalsReport({
+    title, introParagraphs, renderNodes, captureChartImage, addHistory, showAlert
+  }) {
+    const nodes = Array.isArray(renderNodes) ? renderNodes : []
+    const intros = Array.isArray(introParagraphs) ? introParagraphs : []
+    if (!nodes.length && !intros.length) {
+      if (typeof showAlert === 'function') showAlert('暂无每日建议情况数据可导出')
+      return
+    }
+
+    const chartCount = nodes.filter(n => n && n.type === 'chart').length
+    const maxContentWidthPx = 560
+    const maxContentHeightPx = 400
+
+    // ── 第一步：并行捕获所有图表截图 ──
+    const chartResults = new Map()
+    if (typeof captureChartImage === 'function' && chartCount > 0) {
+      const tasks = nodes
+        .map((node, idx) => (node && node.type === 'chart') ? { idx, task: captureChartImage(idx).catch(() => null) } : null)
+        .filter(Boolean)
+      const results = await Promise.all(tasks.map(t => t.task))
+      tasks.forEach((t, i) => { chartResults.set(t.idx, results[i]) })
+    }
+
+    // ── 第二步：按渲染节点顺序构建 docx ──
+    const children = []
+    const docTitle = String(title || '').trim()
+    if (docTitle) {
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 360 },
+        children: [new TextRun({ text: this.sanitizeDocxText(docTitle), bold: true, size: 36, font: '宋体' })]
+      }))
+    }
+
+    intros.forEach(text => {
+      children.push(this.buildBodyParagraph(this._escapeHtml(text)))
+    })
+
+    const indentOf = level => ({ left: Math.max(0, (Number(level) || 1) - 1) * 360 })
+
+    nodes.forEach((node, idx) => {
+      if (!node) return
+      switch (node.type) {
+        case 'heading': {
+          children.push(new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 320, after: 160 },
+            children: [new TextRun({
+              text: this.sanitizeDocxText(node.name || ''),
+              bold: true,
+              color: '000000',
+              size: 30,
+              font: '黑体'
+            })]
+          }))
+          break
+        }
+        case 'paragraph': {
+          children.push(this.buildBodyParagraph(this._escapeHtml(node.text)))
+          break
+        }
+        case 'named-paragraph': {
+          children.push(new Paragraph({
+            spacing: { after: 120 },
+            indent: indentOf(node.level),
+            children: [
+              new TextRun({ text: this.sanitizeDocxText(node.name || ''), bold: true, size: 24, font: '楷体' }),
+              new TextRun({ text: ' ', size: 24, font: '仿宋' }),
+              new TextRun({ text: this.sanitizeDocxText(node.text || ''), size: 24, font: '仿宋' })
+            ]
+          }))
+          break
+        }
+        case 'named-title': {
+          children.push(new Paragraph({
+            spacing: { before: 160, after: 100 },
+            indent: indentOf(node.level),
+            children: [new TextRun({ text: this.sanitizeDocxText(node.name || ''), bold: true, size: 24, font: '楷体' })]
+          }))
+          break
+        }
+        case 'count-table': {
+          children.push(this.buildDocxTable(node))
+          break
+        }
+        case 'chart': {
+          const chartData = chartResults.get(idx)
+          const imagePayload = chartData ? this.normalizeChartImagePayload(chartData) : null
+          const imageBuffer = imagePayload && imagePayload.buffer
+          if (imageBuffer && imageBuffer.length > 100) {
+            const sourceWidth = Math.max(1, Number(chartData.width) || maxContentWidthPx)
+            const sourceHeight = Math.max(1, Number(chartData.height) || 320)
+            const scale = Math.min(
+              maxContentWidthPx / sourceWidth,
+              maxContentHeightPx / sourceHeight,
+              1
+            )
+            const width = Math.max(260, Math.round(sourceWidth * scale))
+            const height = Math.max(160, Math.round(sourceHeight * scale))
+
+            children.push(new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 240 },
+              keepLines: true,
+              cantSplit: true,
+              children: [
+                new ImageRun({
+                  data: imageBuffer,
+                  type: imagePayload.type,
+                  transformation: { width, height }
+                })
+              ]
+            }))
+          } else {
+            children.push(new Paragraph({
+              spacing: { before: 180, after: 120 },
+              children: [new TextRun({ text: this.sanitizeDocxText((node.name || '图表') + '（导出失败）'), bold: true, size: 22, font: '仿宋' })]
+            }))
+          }
+          break
+        }
+      }
+    })
+
+    const doc = new Document({
+      sections: [{
+        properties: {
+          page: {
+            margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 }
+          }
+        },
+        children
+      }]
+    })
+
+    try {
+      const buffer = await Packer.toBuffer(doc)
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+      saveAs(blob, `每日建议情况_${Date.now()}.docx`)
+      if (typeof addHistory === 'function') addHistory('导出每日建议情况', `导出节点${nodes.length}条，图表${chartCount}个`)
+      if (typeof showAlert === 'function') {
+        setTimeout(() => {
+          showAlert('导出成功！')
+        }, 500)
+      }
+    } catch (e) {
+      if (typeof showAlert === 'function') showAlert('导出失败：' + e.message)
+    }
+  }
+
+  /**
    * 将图表捕获结果统一转换为 Uint8Array
    */
   static normalizeChartImagePayload(chartData) {
