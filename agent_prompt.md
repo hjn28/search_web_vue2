@@ -1296,3 +1296,9 @@
 - 接收时间：2026-12-11 18:10:25
 - 处理状态：已完成
 - 执行说明：汇总要点中的「[纲要原文：…]」去除 display:inline-block / font-size:16px / transform:scale(0.8)，改为随段落行内渲染并继承字号，紧跟在正文后不再整体折行；同步清理 SummaryReportView、OverviewReportView、AdviceClusterRight 三处样式及 DataExporter/export.js 导出样式回退值。
+
+## 2026-12-14
+### 16:22:15
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> row.statusText === '处理中 这个逻辑 判断 从哪设置的
+- 接收时间：2026-12-14 16:22:15
+- 处理状态：处理中

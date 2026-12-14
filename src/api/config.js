@@ -109,6 +109,24 @@ const API = {
     saveDatabase: '/task/saveDatabase',
     searchDbInformation: '/task/searchDbInformation',
     updateVitalTask: '/task/updateVitalTask'
+  },
+
+  // ========== 代表信息检索 ===========
+  delegate: {
+    query: '/rest/2020/representative/collection',                          // 查询代表
+    baseInfo: 'rest/2020/representative/getDbInformation',           // 暂时没用到
+    allInfo: '/rest/2020/representative/getAllInformation',                 // 查询代表建议、议案、履职情况、相关报道等全部信息
+    exportDbInfo: '/rest/2020/representative/exportDbInformation',          // 导出代表个人信息
+    exportAllInfo: '/rest/2020/representative/exportAllInformation',        // 导出代表履职信息
+    getDetail: '/rest/2020/representative/detail',                          // 获取代表关注领域和AI画像
+    aiExtendedSearch: '/rest/2020/representative/understand',               // 获取代表关注领域和AI画像
+    aiSearchDb: '/rest/2020/personal/recommend',
+    exportAiSearchDb: '/rest/2020/representative/exportInformationList',
+    feedback: '/feedback-info',
+    focusQuestion: '/rest/2020/personal/custom',
+    delAiFocusQuestion: '/rest/2020/personal/add',
+    todoTip: '/rest/2020/personal/getPendingTasks',
+    notice: '/rest/2020/personal/getNewDbInformation'                      // 关注的领域内容
   }
 }
 

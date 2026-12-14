@@ -22,6 +22,24 @@ const routes = [
     path: '/searchDetail',
     name: 'searchDetail',
     component: () => import('../views/police/detail.vue')
+  },
+  // 代表履职信息查询
+  {
+    path: '/delegateInfo',
+    name: 'delegateInfo',
+    component: () => import('../views/dbxx/delegateInfo.vue')
+  },
+  // AI检索相关代表
+  {
+    path: '/aiRetrieval',
+    name: 'aiRetrieval',
+    component: () => import('../views/dbxx/aiRetrieval.vue')
+  },
+  // 代表个人空间
+  {
+    path: '/mySpace',
+    name: 'mySpace',
+    component: () => import('../views/mySpace/index.vue')
   }
 ]
 
