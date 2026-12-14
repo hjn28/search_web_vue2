@@ -1291,3 +1291,8 @@
 - 接收时间：2026-12-11 17:50:13
 - 处理状态：已完成
 - 执行说明：新增独立的导出方法 DataExporter.exportDailyProposalsReport 及组件入口 exportDailyProposals，type=4 任务队列导出与页面「导出每日建议情况」按钮均走该逻辑，输出 .docx（标题/引言/段落/表格/图表）。
+### 18:10:25
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TaskQueueModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 在渲染十五五规划的时候，显示的纲要原文，不要加换行；紧挨着渲染出来；字体大小也是一致的；
+- 接收时间：2026-12-11 18:10:25
+- 处理状态：已完成
+- 执行说明：汇总要点中的「[纲要原文：…]」去除 display:inline-block / font-size:16px / transform:scale(0.8)，改为随段落行内渲染并继承字号，紧跟在正文后不再整体折行；同步清理 SummaryReportView、OverviewReportView、AdviceClusterRight 三处样式及 DataExporter/export.js 导出样式回退值。

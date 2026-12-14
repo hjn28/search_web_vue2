@@ -261,7 +261,7 @@ class DataExporter {
       'color:red;font-weight:500;')
     const yuanwenWordStyle = this.getStyleText(rootEl, '.summary-yuanwen-word',
       ['color', 'font-style', 'font-weight', 'font-size'],
-      'color:blue;font-style:normal;font-size:16px;')
+      'color:blue;font-style:normal;')
     const repMetaStyle = this.getStyleText(rootEl, '.summary-rep-meta', ['color', 'font-weight', 'font-size', 'font-family'], 'color:#c9190b;')
     const repDistinguishStyle = this.getStyleText(rootEl, '.summary-rep-distinguish', ['color', 'font-weight', 'font-size', 'font-family'], 'color:green;')
 

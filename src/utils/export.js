@@ -264,7 +264,7 @@ export function downloadSummaryDoc({
     'color:red;font-weight:500;')
   const yuanwenWordStyle = getStyleText(rootEl, '.summary-yuanwen-word',
     ['color', 'font-style', 'font-weight', 'font-size'],
-    'color:blue;font-style:normal;font-size:16px;')
+    'color:blue;font-style:normal;')
   const repMetaStyle = getStyleText(rootEl, '.summary-rep-meta', ['color', 'font-weight'], 'color:#c9190b;')
   const repDistinguishStyle = getStyleText(rootEl, '.summary-rep-distinguish', ['color', 'font-weight'], 'color:green;')
 

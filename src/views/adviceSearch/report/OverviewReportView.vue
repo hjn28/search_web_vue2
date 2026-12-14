@@ -215,9 +215,6 @@ export default {
 :deep(.summary-yuanwen-word) {
   color: blue;
   font-weight: 400;
-  font-size: 16px;
-  transform: scale(0.8);
-  display: inline-block;
 }
 
 .citation-badge {
