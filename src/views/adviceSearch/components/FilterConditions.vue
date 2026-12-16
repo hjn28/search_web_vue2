@@ -4,6 +4,15 @@
       <div ref="optionalBox" :class="['optional-conditions', { stuck: optionalStuck }]">
         <div class="section-title">
           <span>选定分析的范围</span>
+          <!-- 原系统搜索查询：仅来源库选中建议库时展示在右上角 -->
+          <button
+            v-if="selectedCategory === 'jianyi'"
+            type="button"
+            class="btn btn-outline btn-sm"
+            @click="$emit('advise-search')"
+          >
+            原系统搜索查询
+          </button>
           <!-- <div v-if="showHeaderActions" class="section-actions">
             <button class="btn btn-sm" @click="onSearch">检索聚类</button>
             <button class="btn btn-outline btn-sm" @click="onReset">重置选择</button>
@@ -65,6 +74,8 @@
               <input v-model="selectedBh" class="optional-select" placeholder="请输入编号，以中文逗号或英文逗号分隔" type="text" />
             </div>
           </div>
+          <!-- 建议分类、二级、三级暂注释 -->
+          <!--
           <div class="optional-row">
             <div class="optional-item">
               <label class="optional-label">建议分类：</label>
@@ -136,9 +147,10 @@
               </el-select>
             </div>
           </div>
+          -->
         </div>
         <div v-if="selectedCategory === 'jianyi'" class="optional-controls outline-summary-filter">
-          <!-- 重要文件下拉：十五五规划纲要为固定选项，其余为 getVitalFile 中 type === 1 的重要文件（label=gsmc，value=result） -->
+          <!-- 重要文件下拉：getVitalFile 中 type === 1 的重要文件（label=gsmc，value=result）；十五五规划纲要选项暂注释 -->
           <div class="optional-row">
             <div class="optional-item">
               <label class="optional-label outline-file-label">重要文件：</label>
@@ -153,7 +165,7 @@
                 @change="onVitalFileChange"
                 @visible-change="onVitalFileVisibleChange"
               >
-                <el-option label="十五五规划纲要" :value="swwghFileValue"></el-option>
+                <!-- <el-option label="十五五规划纲要" :value="swwghFileValue"></el-option> -->
                 <el-option
                   v-for="file in vitalFileOptions"
                   :key="file.value"
@@ -347,7 +359,7 @@ export default {
     // 说明：十五五规划纲要的树数据由 getSearchTree() 提供，
     // 用户上传的重要文件树由 getTree(result) 提供（下拉 value 即 getVitalFile 行的 result 字段）。
   },
-  emits: ['search', 'reset', 'category-change', 'update:exact-word', 'update:fuzzy-word'],
+  emits: ['search', 'reset', 'category-change', 'advise-search', 'update:exact-word', 'update:fuzzy-word'],
   data() {
     return {
       selectedCategory: 'jianyi',
@@ -369,7 +381,9 @@ export default {
       keyProposalLoading: false,
       keyProposalLoadFailed: false,
       // ===== 重要文件下拉：十五五规划纲要 + getVitalFile 返回的用户重要文件 =====
-      selectedVitalFile: SWWGH_FILE_VALUE,
+      // 十五五规划纲要选项暂注释，默认不选中
+      // selectedVitalFile: SWWGH_FILE_VALUE,
+      selectedVitalFile: '',
       swwghFileValue: SWWGH_FILE_VALUE,
       vitalFileOptions: [],
       vitalFileLoading: false,
@@ -543,10 +557,11 @@ export default {
     }).then(() => this.$store.dispatch('dict/fetchAll'))
       .then(() => this.fetchSessionInfo())
 
-    // 拉取「重要文件」下拉数据；默认选中十五五规划纲要并加载其篇/章/节/句结构
+    // 拉取「重要文件」下拉数据；十五五规划纲要选项暂注释，不再默认加载其篇/章/节/句结构
     this.fetchVitalFiles()
-    this.loadOutlineTree(SWWGH_FILE_VALUE)
-    this.fetchProposalCategoryTree()
+    // this.loadOutlineTree(SWWGH_FILE_VALUE)
+    // 建议分类（含二级、三级）选项暂注释，不再请求分类树
+    // this.fetchProposalCategoryTree()
   },
   methods: {
     /* ==================== 工具方法 ==================== */
@@ -1055,29 +1070,47 @@ export default {
       this.sessionSelectionTouched = true
     },
     /* ==================== 交互事件 ==================== */
-    onSearch() {
+    /**
+     * 组装检索参数并通知父组件发起检索。
+     * overrides 仅用于原系统搜索查询：可临时覆盖 session（jcId 数组）与 bh（jybh 数组），
+     * 不修改左侧表单值；主动点击「开始检索」时不传 overrides，沿用表单原有的 session/bh。
+     */
+    onSearch(overrides = {}) {
       // 模糊词（含模糊词模板 + 入库区文件）由父组件合并计算后传入，此处直接使用
       var mergedFuzzy = this.fuzzyWords || ''
+      const overrideSession = overrides && Array.isArray(overrides.session) ? overrides.session : null
+      const overrideBh = overrides && Array.isArray(overrides.bh) ? overrides.bh : null
+      const selectedSession = overrideSession || this.selectedSession
+      const selectedBh = overrideBh ? overrideBh.join(',') : this.selectedBh
 
       const baseParams = SearchHelper.buildSearchParams({
         selectedCategory: this.selectedCategory,
-        selectedSession: this.selectedSession,
+        selectedSession,
         selectedDelegation: this.selectedDelegation,
         selectedRepresentative: this.selectedRepresentative,
         selectedCbdw: this.selectedCbdw,
         selectedCblx: this.selectedCblx,
         selectedKeyProposal: this.selectedKeyProposal,
-        selectedBh: this.selectedBh,
+        selectedBh,
         selectedJyjTag: this.selectedProposalCategoryName,
         exactWordInput: this.exactWordInput,
         semiFuzzyWordInput: mergedFuzzy,
         fuzzyWordInput: this.fuzzyWordInput
       })
 
+      // ===== 分页参数：每次检索请求都携带 page / page_size =====
+      const storePagination = (this.$store.state.adviceCluster && this.$store.state.adviceCluster.pagination) || {}
+      const page = Number(overrides && overrides.page) > 0 ? Number(overrides.page) : 1
+      const pageSize = Number(overrides && overrides.page_size) > 0
+        ? Number(overrides.page_size)
+        : Number(storePagination.page_size) || 15
+
       // ===== 合并新增的十五五规划纲要字段 =====
       const outlineId = this.selectedJu || this.selectedJie || this.selectedZhang || this.selectedPian || ''
       const params = {
         ...baseParams,
+        page,
+        page_size: pageSize,
         important_file: {
           file: outlineId ? 'ceshi' : '',
           id: outlineId
@@ -1093,7 +1126,7 @@ export default {
       })
       var filterParts = [
         this.selectedCategory && '来源库=' + this.selectedCategory,
-        this.selectedSession.length && '届次=' + this.selectedSession.join(','),
+        selectedSession.length && '届次=' + selectedSession.join(','),
         this.selectedDelegation.length && '代表团=' + this.selectedDelegation.join(','),
         this.selectedRepresentative && '代表=' + this.selectedRepresentative
       ]
@@ -1128,9 +1161,12 @@ export default {
       this.selectedCbdw = ''
       this.selectedBh = ''
       // ===== 重置重要文件与十五五规划纲要字段 =====
-      this.selectedVitalFile = SWWGH_FILE_VALUE
+      // 十五五规划纲要选项暂注释，重置时不再默认选中
+      // this.selectedVitalFile = SWWGH_FILE_VALUE
+      this.selectedVitalFile = ''
       this.resetOutlineSelection()
-      this.loadOutlineTree(SWWGH_FILE_VALUE)
+      // this.loadOutlineTree(SWWGH_FILE_VALUE)
+      this.outlineTreeData = []
       this.$emit('reset')
     },
 
@@ -1147,12 +1183,16 @@ export default {
         this.selectedKeyProposal = []
         this.selectedBh = ''
         // ===== 清空重要文件与十五五规划纲要字段 =====
-        this.selectedVitalFile = SWWGH_FILE_VALUE
+        // 十五五规划纲要选项暂注释
+        // this.selectedVitalFile = SWWGH_FILE_VALUE
+        this.selectedVitalFile = ''
         this.resetOutlineSelection()
-        this.outlineTreeData = this.outlineTreeCache[SWWGH_FILE_VALUE] || []
+        // this.outlineTreeData = this.outlineTreeCache[SWWGH_FILE_VALUE] || []
+        this.outlineTreeData = []
       } else {
         // 切回建议库时恢复默认的十五五规划纲要（命中缓存则不重复请求）
-        this.loadOutlineTree(SWWGH_FILE_VALUE)
+        // 十五五规划纲要选项暂注释，不再默认加载
+        // this.loadOutlineTree(SWWGH_FILE_VALUE)
       }
       this.$emit('category-change', this.selectedCategory)
       this.emitTaskAiObjParams()

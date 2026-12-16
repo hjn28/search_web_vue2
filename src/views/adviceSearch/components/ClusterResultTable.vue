@@ -111,6 +111,9 @@ export default {
       return enabled.length > 0 && enabled.every(id => this.selectedIds.includes(id))
     },
     pagedData() {
+      // 服务端分页：接口已按 page/page_size 返回当前页数据（行数小于 total），直接展示；
+      // 否则沿用前端切片（接口返回全量数据时）
+      if (this.tableData.length < this.pagination.total) return this.tableData
       const start = (this.pagination.page - 1) * this.pagination.page_size
       return this.tableData.slice(start, start + this.pagination.page_size)
     }

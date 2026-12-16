@@ -241,7 +241,7 @@
 import VueOfficeDocx from '@vue-office/docx'
 import { saveAs } from 'file-saver'
 import '@vue-office/docx/lib/index.css'
-import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult, searchDbInformation, getFile } from '../../../api/zytask'
+import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult, searchDbInformation, getFile, getDocumentDetail } from '../../../api/zytask'
 import ClusterResultTable from './ClusterResultTable.vue'
 import ExpandResultsView from './ExpandResultsView.vue'
 import SummaryReportView from '../report/SummaryReportView.vue'
@@ -518,7 +518,18 @@ export default {
       this.$store.commit('adviceCluster/SET_SELECTED_IDS', ids)
     },
     onUpdatePagination(pagination) {
-      this.$store.commit('adviceCluster/SET_PAGINATION', pagination)
+      const prev = this.pagination || {}
+      const next = pagination || {}
+      const pageChanged = next.page !== prev.page
+      const sizeChanged = next.page_size !== prev.page_size
+      this.$store.commit('adviceCluster/SET_PAGINATION', next)
+      // 页码或每页条数变化时，按最近一次检索条件重新请求 search2（保留 session/bh）
+      if (pageChanged || sizeChanged) {
+        this.$store.dispatch('adviceCluster/fetchClusterPage', {
+          page: next.page,
+          pageSize: next.page_size
+        })
+      }
     },
     onExpandItemCheck(item) {
       this.$store.commit('adviceCluster/TOGGLE_EXPAND_ITEM', item)
@@ -692,19 +703,56 @@ export default {
     },
 
     /* ==================== 查看详情 ==================== */
-    onViewDetail(proposal) {
+    async onViewDetail(proposal) {
       if (!proposal) return
-      const rawContent = typeof proposal.content === 'string' ? proposal.content : ''
-      const highlighted = SummaryFormatter.highlightWords(rawContent, SummaryFormatter.parseExactWordList(''))
-      const html = rawContent ? highlighted.replace(/\n/g, '<br/>') : '暂无正文内容'
+      const dataBase = proposal.data_base !== undefined && proposal.data_base !== null ? proposal.data_base : ''
+      const esId = proposal.uniqueId !== undefined && proposal.uniqueId !== null ? proposal.uniqueId : ''
+      const matchType = proposal.matchType || '正文'
+      this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.detail)
       this.$store.commit('adviceCluster/SET_DETAIL', {
         visible: true,
-        html,
-        matchType: proposal.matchType || '正文'
+        html: '加载中...',
+        matchType
       })
-      this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.detail)
       this.expandDetailOrigin = false
       this.addHistory('查看详情', proposal.id ? `查看了议案【${proposal.id}】的内容` : '查看了一条议案内容')
+
+      try {
+        const res = await getDocumentDetail({ data_base: dataBase, es_id: esId })
+        const hasStatus = res && (
+          res.code !== undefined ||
+          res.success !== undefined ||
+          typeof res.result === 'number'
+        )
+        if (hasStatus && res.code !== 0 && res.success !== true && res.result !== 0) {
+          throw new Error((res && (res.message || res.msg)) || '文档详情加载失败')
+        }
+        const data = res && res.data !== undefined ? res.data : res
+        const html = this.extractDocumentDetailHtml(data)
+        this.$store.commit('adviceCluster/SET_DETAIL', {
+          visible: true,
+          html: html || '暂无正文内容',
+          matchType
+        })
+      } catch (err) {
+        this.$store.commit('adviceCluster/SET_DETAIL', {
+          visible: true,
+          html: '文档详情加载失败，请重试',
+          matchType
+        })
+        this.$message && this.$message.error((err && err.message) || '文档详情加载失败')
+      }
+    },
+    extractDocumentDetailHtml(value) {
+      if (typeof value === 'string') return value
+      if (Array.isArray(value)) {
+        return value.map(item => this.extractDocumentDetailHtml(item)).filter(Boolean).join('')
+      }
+      if (!value || typeof value !== 'object') return ''
+      for (const key of ['html', 'content_html', 'contentHtml', 'content', 'text', 'result']) {
+        if (typeof value[key] === 'string' && value[key]) return value[key]
+      }
+      return value.data !== undefined ? this.extractDocumentDetailHtml(value.data) : ''
     },
     onExpandTitleClick(item) {
       if (!item) return
@@ -790,19 +838,29 @@ export default {
       }
       this.$store.dispatch('adviceCluster/closeTemplateModal')
 
-      if (summaryOptions.has(option)) this.submitSummaryGenerate(option, tree, selected)
+      if (summaryOptions.has(option)) this.submitSummaryGenerate(option, tree, selected, payload)
       else this.submitReportGenerate(option, payload, tree, selected)
     },
     /**
      * 按分类汇总原文内容（type '1'）：三个选项以 aiObj.zhaiyao_type 区分，
      * 依次为建议库 jianyi / 十五五 sww / 预算库 yusuan。
+     * 「切分要点」（aiObj.isQfyd，布尔值）只在「按当前分类体系输出」下携带。
      */
-    submitSummaryGenerate(option, tree, selected) {
+    submitSummaryGenerate(option, tree, selected, payload) {
       const zhaiyaoType = summaryZhaiyaoTypeMap[option] || ''
       const word = Array.from(new Set(TreeHelper.collectLeafNames(tree)))
       const qdNeedObj = tree.length
         ? { words: word, tree, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 3) }
         : { words: word, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 4) }
+      const aiObj = {
+        word,
+        all_uniqueIds: this.collectSelectedUniqueIds(selected),
+        zhaiyao_type: zhaiyaoType,
+        ...this.taskAiParams
+      }
+      if (option === ReportOption.summaryCurrent) {
+        aiObj.isQfyd = Boolean(payload && payload.isQfyd)
+      }
 
       this.addHistory('分类要点汇总', '使用模板目录结构提交分类要点汇总生成')
       taskQuery(this.userId)
@@ -813,7 +871,7 @@ export default {
           }
           return searchZFZhaiyao({
             userId: this.userId,
-            aiObj: { word, obj: selected, zhaiyao_type: zhaiyaoType, ...this.taskAiParams },
+            aiObj,
             type: '1',
             qdNeedObj
           })
@@ -850,7 +908,7 @@ export default {
           return searchZFZhaiyao({
             userId: this.userId,
             aiObj: {
-              obj: selected,
+              all_uniqueIds: this.collectSelectedUniqueIds(selected),
               preset_subtopics: presetSubtopics,
               type: reportType,
               ...extraParam,
@@ -903,6 +961,12 @@ export default {
         })
         .catch(() => {})
     },
+    /** 生成报告入参：取勾选数据的 uniqueId 组成 all_uniqueIds 数组 */
+    collectSelectedUniqueIds(selected) {
+      return (Array.isArray(selected) ? selected : [])
+        .map(item => (item ? item.uniqueId : undefined))
+        .filter(id => id !== undefined && id !== null && id !== '')
+    },
     estimateTaskTime(recordCount, secondsPerRecord) {
       const totalSeconds = Math.max(0, recordCount * secondsPerRecord)
       const hours = Math.floor(totalSeconds / 3600)
@@ -933,7 +997,7 @@ export default {
         this.showAlert('请先勾选要输出的列表记录')
         return
       }
-      const isSuggestionDatabase = this.resultDataBase === 'jianyi'
+      const isSuggestionDatabase = this.resultDataBase.includes('jianyi') || this.resultDataBase === 'jianyi'
       let positions = new Map()
 
       try {

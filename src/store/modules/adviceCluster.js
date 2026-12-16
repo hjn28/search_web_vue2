@@ -58,18 +58,34 @@ const createExpandSelection = () => ({
  */
 const history = new HistoryManager()
 
+/** 聚类检索请求序号：分页快速切换时丢弃过期响应，避免旧请求覆盖新页数据 */
+let clusterRequestToken = 0
+
 /**
  * 从接口响应中提取列表数据，兼容多种包裹层级
  * @param {any} res - 接口响应
  * @param {string} key - 列表字段名
  * @returns {Array} 列表数据
  */
-function pickList(res, key = 'all_item') {
+function pickList(res, key = 'items') {
   if (!res) return []
   if (Array.isArray(res)) return res
   if (res.data && Array.isArray(res.data[key])) return res.data[key]
   if (Array.isArray(res.data)) return res.data
   return []
+}
+
+/**
+ * 从接口响应 res.data.total 中提取总条数；取不到时回退到 fallback
+ * @param {any} res - 接口响应
+ * @param {number} fallback - 回退值
+ * @returns {number} 总条数
+ */
+function pickTotal(res, fallback) {
+  const value = res && res.data ? res.data.total : undefined
+  if (value === undefined || value === null || value === '') return fallback
+  const num = Number(value)
+  return Number.isNaN(num) ? fallback : num
 }
 
 /**
@@ -103,6 +119,10 @@ export default {
      * 本字段只在检索返回后随结果一起更新，保证「结果列展示」与「来源库」始终一致。
      */
     resultDataBase: 'jianyi',
+    /** 最近一次聚类检索的请求参数（不含 page/page_size），分页切换时复用 */
+    lastClusterSearchParams: null,
+    /** 已加载过的结果行缓存（按 id），服务端分页时用于还原跨页勾选的行数据 */
+    clusterRowCache: {},
 
     /* ---- 右侧视图模式与详情内容 ---- */
     viewMode: VIEW_MODE.table,
@@ -154,10 +174,26 @@ export default {
     /** 已勾选 id 的集合，把 O(n) 的 includes 降为 O(1) */
     selectedIdSet: state => new Set(state.selectedIds),
 
-    /** 当前勾选的行数据 */
+    /** 当前勾选的行数据（服务端分页时，非当前页的行从缓存中还原） */
     selectedRows: (state, getters) => {
       if (!state.selectedIds.length) return []
-      return state.tableData.filter(item => item.id && getters.selectedIdSet.has(item.id))
+      const rows = []
+      const seen = {}
+      state.tableData.forEach(item => {
+        if (item && item.id && getters.selectedIdSet.has(item.id)) {
+          rows.push(item)
+          seen[item.id] = true
+        }
+      })
+      state.selectedIds.forEach(id => {
+        if (seen[id]) return
+        const cached = state.clusterRowCache[id]
+        if (cached) {
+          rows.push(cached)
+          seen[id] = true
+        }
+      })
+      return rows
     },
 
     /** 是否已全选（只统计可勾选且带 id 的行） */
@@ -203,6 +239,20 @@ export default {
       state.pagination = createPagination()
       state.selectedIds = []
       state.detail = { visible: false, html: '', matchType: '' }
+      state.clusterRowCache = {}
+    },
+    /** 记录最近一次聚类检索的请求条件（分页切换时复用，保证外部查询的 session/bh 不丢失） */
+    SET_LAST_CLUSTER_SEARCH_PARAMS(state, params) {
+      state.lastClusterSearchParams = params && typeof params === 'object' ? params : null
+    },
+    /** 缓存已加载过的结果行，供跨页勾选时还原整行数据 */
+    CACHE_CLUSTER_ROWS(state, rows) {
+      if (!Array.isArray(rows) || !rows.length) return
+      const next = { ...state.clusterRowCache }
+      rows.forEach(row => {
+        if (row && row.id != null) next[row.id] = row
+      })
+      state.clusterRowCache = next
     },
 
     /* ==================== 左侧关键词 ==================== */
@@ -354,11 +404,28 @@ export default {
       commit('SET_HAS_SEARCHED', true)
       dispatch('addHistory', { action: '检索聚类（接口）', content: historyText })
 
-      return searchZFSearch2(params)
+      const rawPage = Number(params && params.page)
+      const rawPageSize = Number(params && params.page_size)
+      const page = rawPage > 0 ? rawPage : 1
+      const pageSize = rawPageSize > 0 ? rawPageSize : DEFAULT_PAGE_SIZE
+      const baseParams = { ...(params || {}) }
+      delete baseParams.page
+      delete baseParams.page_size
+      // 保存本次查询条件（含外部查询覆盖的 session/bh），供分页切换时复用
+      commit('SET_LAST_CLUSTER_SEARCH_PARAMS', baseParams)
+
+      const requestToken = ++clusterRequestToken
+      return searchZFSearch2({ ...baseParams, page, page_size: pageSize })
         .then(res => {
+          if (requestToken !== clusterRequestToken) return
           const rows = normalizeRows(pickList(res))
+          commit('CACHE_CLUSTER_ROWS', rows)
           commit('SET_TABLE_DATA', rows)
-          commit('SET_PAGINATION', { page: 1, total: rows.length })
+          commit('SET_PAGINATION', {
+            page,
+            page_size: pageSize,
+            total: pickTotal(res, rows.length)
+          })
           // 来源库随结果一起落地：有结果才更新，避免仅切换库类型（未检索）就改变结果列展示
           if (rows.length) {
             const resultDataBase = res && res.data && res.data.data_base
@@ -366,9 +433,43 @@ export default {
           }
         })
         .catch(() => {
+          if (requestToken !== clusterRequestToken) return
           // 接口异常时清空列表，右侧以「暂无数据」呈现，hasSearched 已置位
           commit('SET_TABLE_DATA', [])
-          commit('SET_PAGINATION', { page: 1, total: 0 })
+          commit('SET_PAGINATION', { page, page_size: pageSize, total: 0 })
+        })
+    },
+
+    /**
+     * 切换分页 / 每页条数：复用最近一次检索条件重新请求 search2（携带 page、page_size），
+     * 原系统搜索查询的 session(jcId) 与 bh(jybh) 会在翻页时一直保留。
+     * 分页总数 total 取接口返回值，用于计算页码数与「共多少条」展示。
+     */
+    fetchClusterPage({ state, commit }, { page, pageSize }) {
+      const targetPage = page || 1
+      const targetPageSize = pageSize || state.pagination.page_size || DEFAULT_PAGE_SIZE
+      const prevPagination = { ...state.pagination }
+      commit('SET_PAGINATION', { page: targetPage, page_size: targetPageSize })
+
+      const baseParams = state.lastClusterSearchParams
+      if (!baseParams) return Promise.resolve()
+
+      const requestToken = ++clusterRequestToken
+      return searchZFSearch2({ ...baseParams, page: targetPage, page_size: targetPageSize })
+        .then(res => {
+          if (requestToken !== clusterRequestToken) return
+          const rows = normalizeRows(pickList(res))
+          commit('CACHE_CLUSTER_ROWS', rows)
+          commit('SET_TABLE_DATA', rows)
+          commit('SET_PAGINATION', {
+            page: targetPage,
+            page_size: targetPageSize,
+            total: pickTotal(res, prevPagination.total || rows.length)
+          })
+        })
+        .catch(() => {
+          if (requestToken !== clusterRequestToken) return
+          commit('SET_PAGINATION', prevPagination)
         })
     },
 

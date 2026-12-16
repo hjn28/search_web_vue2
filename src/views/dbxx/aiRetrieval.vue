@@ -120,7 +120,8 @@ export default {
       showBackTop: false,
       tableData: [],
       rightLoading: false,
-      leftLoading: false
+      leftLoading: false,
+      prevQuery: ''
     }
   },
   mounted() {
@@ -153,6 +154,7 @@ export default {
       this.rightView = 'doc'
       aiExtendedSearch({ content: this.query }).then(res => {
         this.leftLoading = false
+        this.prevQuery = this.query.trim()
         if (res.result === 0) {
           this.aiWords = res.data.search_terms || []
           this.checkedWords = this.aiWords.slice(0)
@@ -185,6 +187,7 @@ export default {
       const aikeyword = this.checkedWords.join(',')
       const customkeyword = this.customWords.split('/n').join(',')
       aiSearchDb({terms: aikeyword + customkeyword, content: this.query.trim()}).then(res => {
+        this.prevQuery = this.query.trim()
         this.rightLoading = false
         this.expanded = true
         this.rightView = 'delegate'
@@ -194,6 +197,11 @@ export default {
           this.$message.error(res.message)
         }
       })
+
+      if (this.prevQuery === this.query.trim()) {
+        this.leftLoading = false
+        return
+      }
 
       aiExtendedSearch({ content: this.query }).then(res => {
         this.leftLoading = false

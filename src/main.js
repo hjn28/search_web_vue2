@@ -14,8 +14,8 @@ import {
   Dropdown, DropdownMenu, DropdownItem, Button, Container, Header, Main,
   Icon, Dialog, Upload, Loading, Card, Input, Select, Option, Table,
   TableColumn, Tag, Collapse, CollapseItem, Popover, Tree, Pagination,
-  Tabs, TabPane, Row, Col, CheckboxGroup, Checkbox, Radio,
-  Popconfirm, Tooltip, Message, MessageBox, DatePicker
+  Tabs, TabPane, Row, Col, CheckboxGroup, Checkbox, Radio, RadioGroup,
+  Popconfirm, Tooltip, Message, MessageBox, DatePicker, Form, FormItem
 } from 'element-ui'
 import '@/assets/style/element-variables.scss'
 
@@ -31,8 +31,8 @@ const elementComponents = [
   Dropdown, DropdownMenu, DropdownItem, Button, Container, Header, Main,
   Icon, Dialog, Upload, Loading, Card, Input, Select, Option, Table,
   TableColumn, Tag, Collapse, CollapseItem, Popover, Tree, Pagination,
-  Tabs, TabPane, Row, Col, CheckboxGroup, Checkbox, Radio,
-  Popconfirm, Tooltip, DatePicker
+  Tabs, TabPane, Row, Col, CheckboxGroup, Checkbox, Radio, RadioGroup,
+  Popconfirm, Tooltip, DatePicker, Form, FormItem
 ]
 elementComponents.forEach(component => Vue.use(component))
 

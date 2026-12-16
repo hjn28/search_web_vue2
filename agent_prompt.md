@@ -1302,3 +1302,69 @@
 - 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> row.statusText === '处理中 这个逻辑 判断 从哪设置的
 - 接收时间：2026-12-14 16:22:15
 - 处理状态：处理中
+### 18:14:25
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\report\GenerateReportModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 再生成报告的时候，按当前分类体系输出下面新增一个子集 切分要点的选择，后边是单选按钮，是，否；是个audio；显隐关系还是依赖父级的；选择之后，点击生成报告的时候传参是isQfyd，传参true或者false，是个布尔值；
+- 接收时间：2026-12-14 18:14:25
+- 处理状态：已完成
+- 执行说明：GenerateReportModal.vue 在「按当前分类体系输出」下新增「切分要点：是/否」单选子选项（默认“是”，常量 defaultIsQfyd 可调），仅父级选中时显示，打开弹窗时重置；「立即生成」事件新增布尔字段 isQfyd。AdviceClusterRight.vue 的 submitSummaryGenerate 接收 payload，仅在 summaryCurrent 时向 aiObj 写入 isQfyd（布尔值）后提交 task/add。两文件 eslint 通过。
+### 18:24:39
+- 原始提示词：<task-notification> <task-id>bedz6sbjx</task-id> <tool-use-id>call_00_ET_PN8xQ482iwY4kRH2m1tV6365</tool-use-id> <output-file>C:\Users\HJN\AppData\Local\Temp\claude\c3c09a2206babb65\8100f616-c6bf-4a40-8ee3-873454f8f562\tasks\bedz6sbjx.output</output-file> <status>completed</status> <summary>Background command "Lint the two changed files" completed (exit code 0)</summary> </task-notification>
+- 接收时间：2026-12-14 18:24:39
+- 处理状态：处理中
+### 18:45:19
+- 原始提示词：<task-notification> <task-id>bun4cafmb</task-id> <tool-use-id>call_00_I96wUIXpkRj0jnRrSIXA7435</tool-use-id> <output-file>C:\Users\HJN\AppData\Local\Temp\claude\c3c09a2206babb65\8100f616-c6bf-4a40-8ee3-873454f8f562\tasks\bun4cafmb.output</output-file> <status>completed</status> <summary>Background command "Look for backend code defining isQfyd" completed (exit code 0)</summary> </task-notification>
+- 接收时间：2026-12-14 18:45:19
+- 处理状态：处理中
+
+## 2026-12-15
+### 16:32:02
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 重要文件中的十五五规划纲要这个对应的选项，先注释掉；建议分类、二级、三级涉及到的也要注释掉；
+- 接收时间：2026-12-15 16:32:02
+- 处理状态：已完成
+- 执行说明：FilterConditions.vue 中注释掉「重要文件」下拉里的「十五五规划纲要」固定选项，并取消其默认选中与默认加载篇/章/节/句树（初始化/重置/切换来源库处均改为空值）；同时注释掉「建议分类 / 二级 / 三级」整行控件及初始化时的建议分类树请求，相关计算属性与方法保留便于恢复。eslint 通过。
+### 17:40:45
+- 原始提示词：<ide_selection>The user selected the lines 16 to 16 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: 原系统搜索查询  This may or may not be related to the current task.</ide_selection> 原系统搜索查询这个按钮展示在 选定分析范围的右上角；并且这个只有在来源库选中建议库的时候；才显示这个按钮；
+- 接收时间：2026-12-15 17:40:45
+- 处理状态：已完成
+- 执行说明：将「原系统搜索查询」按钮从 AdviceClusterLeft 顶部独立栏移入 FilterConditions 的「选定分析的范围」标题栏右侧（section-title 为 space-between 布局），通过 v-if="selectedCategory === 'jianyi'" 仅在来源库为建议库时显示；点击改为 emit('advise-search')，由 AdviceClusterLeft 继续调用 openAdviseSearchDialog。移除原 .left-top-search-bar 结构与样式。两文件 eslint 通过。
+
+## 2026-12-16
+### 09:25:31
+- 原始提示词：<ide_selection>The user selected the lines 585 to 585 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: d.data.list 取数据中的jcId,jybh;将得到的数据拼接成数组作为开始检索的条件；直接调用开始检索；响应了之后直接调用search2开始检索；jcId作为session参数，jybh拼接为数组作为bh  This may or may not be related to the current task.</ide_selection> d.data.list 取数据中的jcId,jybh;将得到的数据拼接成数组作为开始检索的条件；直接调用开始检索；响应了之后直接调用search2开始检索；jcId作为session参数，jybh拼接为数组作为bh
+- 接收时间：2026-12-16 09:25:31
+- 处理状态：已完成
+- 执行说明：AdviceClusterLeft.vue 的 onAdviseSearchMessage 从 d.data.list 提取去重后的 jcId、jybh，写入 FilterConditions 的 selectedSession（数组，作为 session 参数）与 selectedBh（英文逗号拼接，onSearch 中经 SearchHelper 转为 bh 数组），随后调用 searchWithFilters() 走「开始检索」流程，最终由 store 的 fetchClusterResults 调用 search2（searchZFSearch2）完成检索。eslint 通过。
+### 09:26:53
+- 原始提示词：<task-notification> <task-id>bc7owmxdi</task-id> <tool-use-id>call_00_NFXkuAhp1cBlOTD81Zag5105</tool-use-id> <output-file>C:\Users\HJN\AppData\Local\Temp\claude\c3c09a2206babb65\8100f616-c6bf-4a40-8ee3-873454f8f562\tasks\bc7owmxdi.output</output-file> <status>completed</status> <summary>Background command "Search sibling project and git history for advise search flow" completed (exit code 0)</summary> </task-notification>
+- 接收时间：2026-12-16 09:26:53
+- 处理状态：处理中
+### 09:37:26
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 这里的查询需要做一下区分处理；就是携带的有bh和jcId的查询之后，再点击切换分页的时候，这两个参数也是一直带着的；当主动点击开始检索按钮的时候，这两个参数才取原有的bh和jcId;在发送请求的时候增加页码page和page_size页码大小，发送请求；
+- 接收时间：2026-12-16 09:37:26
+- 处理状态：已完成
+- 执行说明：① FilterConditions.onSearch(overrides) 支持原系统搜索查询临时覆盖 session/bh，不改写左侧表单（主动点击「开始检索」不传 overrides，取表单原有的 session/bh）；AdviceClusterLeft.onAdviseSearchMessage 改为传入 { session: jcId数组, bh: jybh数组 }，不再写回表单字段。② adviceCluster store 保存最近一次检索参数 lastClusterSearchParams，每次 searchZFSearch2 请求都携带 page、page_size（新检索 page=1/page_size=15）；新增 fetchClusterPage 复用最近一次检索条件翻页（保留外部查询的 session/bh），并解析响应 total、缓存跨页勾选行。③ AdviceClusterRight.onUpdatePagination 在页码/每页条数变化时调用 fetchClusterPage；ClusterResultTable.pagedData 兼容服务端分页（行数小于 total 时直接展示当前页）。eslint 通过。
+### 09:58:09
+- 原始提示词：<ide_selection>The user selected the lines 600 to 600 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: searchWithFilters  This may or may not be related to the current task.</ide_selection> 分页的参数没加上
+- 接收时间：2026-12-16 09:58:09
+- 处理状态：已完成
+- 执行说明：在检索参数组装层补齐分页参数：FilterConditions.onSearch 生成的 params 直接包含 page、page_size（覆盖值优先，否则 page=1、page_size 取 store 分页状态，默认 15）；AdviceClusterLeft.onAdviseSearchMessage 调用 searchWithFilters 时显式传入 { session, bh, page: 1, page_size }；store 的 fetchClusterResults 改为读取 params.page / params.page_size（缺省 1 / 15）后再发 search2，并在保存 lastClusterSearchParams 时剔除这两个字段。eslint 通过。
+### 12:57:38
+- 原始提示词：<ide_selection>The user selected the lines 1017 to 1017 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue: all  This may or may not be related to the current task.</ide_selection> 分页的页码需要根据total的总数来算，共多少条的位置，展示的也是total的数据
+- 接收时间：2026-12-16 12:57:38
+- 处理状态：已完成
+- 执行说明：恢复并完善 adviceCluster store 的分页逻辑（此前文件被回退为仅保留 pickList 的 items 改动，fetchClusterPage 缺失）：新增 pickTotal 从接口响应解析 total（兼容 res.total / res.data.total / totalCount / totalElements / count 等层级），新检索与翻页成功后把 total 写入 pagination.total，el-pagination 的页码数与「共 X 条」均按该 total 展示；翻页响应缺 total 时沿用上一次 total。同步恢复 lastClusterSearchParams、fetchClusterPage、跨页勾选行缓存与请求防串序。eslint 通过。
+### 13:00:40
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\store\modules\adviceCluster.js in the IDE. This may or may not be related to the current task.</ide_opened_file> total就是res.data.total
+- 接收时间：2026-12-16 13:00:40
+- 处理状态：已完成
+- 执行说明：按接口约定简化 pickTotal，直接取 res.data.total（数值化，取不到时回退 fallback），首次检索与翻页均将该值写入 pagination.total 供页码计算与「共 X 条」展示。eslint 通过。
+### 14:48:26
+- 原始提示词：<ide_selection>The user selected the lines 90 to 90 from d:\CSC\RD\search_web\src\views\adviceSearch\components\ClusterResultTable.vue: dataBase  This may or may not be related to the current task.</ide_selection> 点击详情，改为调用接口task/documentDetail,传的参数是data_base ，es_id 分别对应数据中的data_base和uniqueId
+- 接收时间：2026-12-16 14:48:26
+- 处理状态：已完成
+- 执行说明：新增 API 配置 task.documentDetail = '/task/documentDetail' 及 getDocumentDetail(params)（GET，params: { data_base, es_id }）；AdviceClusterRight.onViewDetail 改为调用该接口，参数取行数据的 data_base 与 uniqueId，进入详情视图后展示"加载中..."，响应后从多种字段/html 结构提取正文并写入 detail.html，失败时提示并展示失败文案。新增文件无 eslint 报错（config.js 仅有原有的 delegate 段多空格告警）。
+### 15:17:53
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 点击生成报告传递的参数obj 调整为了all_uniqueIds的数组，数组中数据是选中的数据中uniqueId的值；
+- 接收时间：2026-12-16 15:17:53
+- 处理状态：已完成
+- 执行说明：AdviceClusterRight.vue 中 submitSummaryGenerate 与 submitReportGenerate 的 aiObj 入参由 obj: selected 改为 all_uniqueIds: this.collectSelectedUniqueIds(selected)，该方法从勾选数据中提取 uniqueId 组成去空数组；任务队列 continue 生成（type '2'）保持不变。eslint 通过。

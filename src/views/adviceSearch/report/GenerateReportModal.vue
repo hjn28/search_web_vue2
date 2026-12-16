@@ -54,9 +54,24 @@
           <div class="action-card">
             <div v-if="summaryOptionItems.length" class="summary-options">
               <h3 class="card-title">按分类汇总原文内容</h3>
-              <label v-for="item in summaryOptionItems" :key="item.value" class="option-item">
-                <input v-model="selectedOption" :disabled="!showSummaryOptions" type="radio" name="gen-report-mode" :value="item.value" />{{ item.label }}
-              </label>
+              <div v-for="item in summaryOptionItems" :key="item.value" class="summary-option-item">
+                <label class="option-item">
+                  <input v-model="selectedOption" :disabled="!showSummaryOptions" type="radio" name="gen-report-mode" :value="item.value" />{{ item.label }}
+                </label>
+                <!-- 切分要点：「按当前分类体系输出」的子选项，显隐依赖父级选中状态 -->
+                <div
+                  v-if="item.value === optionValues.summaryCurrent && selectedOption === optionValues.summaryCurrent"
+                  class="option-sub-item"
+                >
+                  <span class="option-sub-label">切分要点：</span>
+                  <label class="option-sub-radio">
+                    <input v-model="isQfyd" :disabled="!showSummaryOptions" type="radio" name="gen-report-is-qfyd" :value="true" />是
+                  </label>
+                  <label class="option-sub-radio">
+                    <input v-model="isQfyd" :disabled="!showSummaryOptions" type="radio" name="gen-report-is-qfyd" :value="false" />否
+                  </label>
+                </div>
+              </div>
             </div>
             <div class="report-options">
               <h3 class="card-title output-title">输出分析报告</h3>
@@ -188,6 +203,12 @@ export const reportLabels = {
 /** 默认生成方式：按当前分类体系输出 */
 export const defaultReportOption = ReportOption.summaryCurrent
 
+/**
+ * 「切分要点」默认值（true=是，false=否）。
+ * 仅「按当前分类体系输出」生效，提交时以布尔值 isQfyd 传给接口。
+ */
+export const defaultIsQfyd = true
+
 /* ==================== 本文件内常用的短名（解构） ==================== */
 
 const {
@@ -248,6 +269,8 @@ export default {
 
       /* ---- 生成方式（弹窗会话状态） ---- */
       selectedOption: defaultReportOption,
+      /** 切分要点：true=是，false=否（「按当前分类体系输出」的子选项） */
+      isQfyd: defaultIsQfyd,
       selectedDelegationForReport: '',
       selectedCbdwForReport: '',
       userInfo: {}
@@ -449,6 +472,8 @@ export default {
         this.form.name = ''
       }
       this.ensureUnitTargets()
+      // 打开时恢复「切分要点」默认值
+      this.isQfyd = defaultIsQfyd
       // 打开时默认选中第一个可用项（正常场景即「按当前分类体系输出」）
       this.resetDefaultOption()
       this.$store.dispatch('dict/fetchAll')
@@ -517,6 +542,8 @@ export default {
       this.$emit('generate', {
         tree: this.treeData,
         selectedOption: this.selectedOption,
+        /** 切分要点：布尔值，仅「按当前分类体系输出」使用 */
+        isQfyd: Boolean(this.isQfyd),
         delegation: this.selectedDelegationForReport,
         cbdw: this.selectedCbdwForReport
       })
@@ -1099,6 +1126,34 @@ export default {
     width: 13px;
     height: 13px;
     margin: 0 5px 0 0;
+    vertical-align: -2px;
+  }
+  /* 「按当前分类体系输出」的子选项：切分要点 */
+  .option-sub-item {
+    display: flex;
+    align-items: center;
+    margin: -6px 0 11px 18px;
+    color: #4d4d4d;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .option-sub-label {
+    margin-right: 4px;
+  }
+  .option-sub-radio {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 12px;
+    cursor: pointer;
+  }
+  .option-sub-radio:last-child {
+    margin-right: 0;
+  }
+  .option-sub-radio input {
+    width: 13px;
+    height: 13px;
+    margin: 0 4px 0 0;
     vertical-align: -2px;
   }
   /* 默认/摘报左右两列，代表团/承办单位上下排列 */

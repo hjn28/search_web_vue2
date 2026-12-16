@@ -281,15 +281,24 @@ export default {
       ]
     },
     groupOptions() {
+//       this.manageDepts = [
+//       {
+//     "manageDbtId": "8a8d8f1181fa6d9401820f2e85ac03af",
+//     "manageDbtName": "北京市",
+//     "manageDbtCode": "140001",
+//     "managePubDbtId": "8a8d8f1181fa6d9401820f2e853903ae"
+// }
+//       ]
       if (this.manageDepts && this.manageDepts.length) {
         const list = []
         this.manageDepts.forEach(f => {
-          const item = this.delegateList.find(delegate => delegate.id === f.managePubDbtId)
+          const item = this.delegationList.find(delegate => delegate.id === f.managePubDbtId)
           if (item) {
             list.push(item)
           }
         })
-        this.selectedGroup = list[0].id
+        console.log(this.delegationList, list, this.manageDepts)
+        this.selectedGroup = list.length ? list[0].id : ''
         return list
       }
       return this.delegationList

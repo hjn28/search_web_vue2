@@ -24,6 +24,7 @@
           @search="runClusterSearch"
           @reset="resetLeftFilters"
           @category-change="onFilterCategoryChange"
+          @advise-search="openAdviseSearchDialog"
           @update:exact-word="filterExactWord = $event"
           @update:fuzzy-word="filterFuzzyWord = $event"
         />
@@ -152,7 +153,7 @@
       <!-- ---- 固定底部操作栏 ---- -->
       <div class="left-fixed-footer">
         <button class="btn btn-outline btn-sm left-fixed-btn" :disabled="studyUploading" @click="resetAllFilters">重置</button>
-        <button class="btn btn-sm left-fixed-btn" :disabled="studyUploading" @click="searchWithFilters">开始检索</button>
+        <button class="btn btn-sm left-fixed-btn" :disabled="studyUploading" @click="searchWithFilters()">开始检索</button>
       </div>
 
       <!-- 分类学习资料文件选择 -->
@@ -445,6 +446,11 @@ export default {
     this.userId = getUserId()
     this.fetchSources()
     this.fetchImportantFiles()
+    // 接收 npc_web 原系统搜索查询弹框回传的数据
+    window.addEventListener('message', this.onAdviseSearchMessage)
+  },
+  beforeDestroy() {
+    window.removeEventListener('message', this.onAdviseSearchMessage)
   },
   methods: {
     showAlert(message) {
@@ -555,12 +561,48 @@ export default {
       if (filters) filters.onReset()
       else this.resetLeftFilters()
     },
-    /** 底部固定按钮：开始检索 */
-    searchWithFilters() {
+    /** 底部固定按钮：开始检索（overrides 仅供原系统搜索查询临时覆盖 session/bh） */
+    searchWithFilters(overrides = {}) {
       this.syncManualCategoryDirectory()
       this.$nextTick(() => {
         const filters = this.$refs.filterConditions
-        if (filters) filters.onSearch()
+        if (filters) filters.onSearch(overrides)
+      })
+    },
+    /** 左侧顶部按钮：原系统搜索查询（通知 npc_web 弹出建议检索条件弹框） */
+    openAdviseSearchDialog() {
+      if (window.parent === window) {
+        this.showAlert('请在代表系统内使用原系统搜索查询')
+        return
+      }
+      window.parent.postMessage({ channel: 'npcAdviseSearch', type: 'open' }, '*')
+    },
+    /** 接收 npc_web 弹框回传的数据：{ total, list:[{jyId,ynbh,jybh,jcId,jc}], searchArgs } */
+    onAdviseSearchMessage(evt) {
+      const d = evt.data || {}
+      if (!d || d.channel !== 'npcAdviseSearch' || d.type !== 'searchResult') return
+      const list = d.data && Array.isArray(d.data.list) ? d.data.list : []
+      const filters = this.$refs.filterConditions
+      if (!filters || !list.length) return
+      // jcId 作为 session 参数（数组），jybh 拼接为数组作为 bh 参数
+      const sessions = []
+      const bhs = []
+      list.forEach(item => {
+        if (!item) return
+        const jcId = item.jcId === undefined || item.jcId === null ? '' : String(item.jcId).trim()
+        const jybh = item.jybh === undefined || item.jybh === null ? '' : String(item.jybh).trim()
+        if (jcId && !sessions.includes(jcId)) sessions.push(jcId)
+        if (jybh && !bhs.includes(jybh)) bhs.push(jybh)
+      })
+      if (!sessions.length && !bhs.length) return
+      // 不改写左侧表单原有的届次/编号：作为本次查询的临时覆盖条件传给开始检索，
+      // 后续分页切换沿用该次查询条件；用户主动点击「开始检索」时仍取表单原有值
+      const pagination = (this.$store.state.adviceCluster && this.$store.state.adviceCluster.pagination) || {}
+      this.searchWithFilters({
+        session: sessions,
+        bh: bhs,
+        page: 1,
+        page_size: pagination.page_size || 15
       })
     },
     /** 手工分类体系每次检索都同步为目录结构，不影响上传模板模式 */

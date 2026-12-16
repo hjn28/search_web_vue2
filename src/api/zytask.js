@@ -92,3 +92,10 @@ export const getNewResult = (taskId) =>
  */
 export const searchDbInformation = (data) =>
   httpPost({ url: API.task.searchDbInformation, data })
+
+/**
+ * 查询文档详情
+ * @param {Object} data { data_base, es_id }
+ */
+export const getDocumentDetail = (data) =>
+  httpPost({ url: API.task.documentDetail, data, loading: true })

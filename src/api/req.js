@@ -243,8 +243,8 @@ export function httpDelete({ url, params = {} }) {
  * @param {Object} opts { url, data, params, loading }
  * @returns {Promise<any>}
  */
-export function httpPost({ url, data = {}, params = {}, loading }) {
-  return request({ method: 'post', url, params, data, loading })
+export function httpPost({ url, data = {}, params = {}, responseType, loading }) {
+  return request({ method: 'post', url, params, data, responseType, loading })
 }
 
 /**
