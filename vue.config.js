@@ -5,6 +5,7 @@ module.exports = {
   outputDir: 'search_web',
   runtimeCompiler: true,
   publicPath: './',
+  transpileDependencies: [/node_modules/], // 强制转译所有依赖
   css: {
     loaderOptions: {
       postcss: {

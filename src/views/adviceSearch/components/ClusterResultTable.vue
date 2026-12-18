@@ -29,6 +29,7 @@
             <td class="col-delegation">{{ item.delegation }}</td>
             <td v-if="showCbxx" class="col-cbxx" :title="item.cbxx">{{ (item.cbxx && item.cbxx.length > 12) ? item.cbxx.slice(0, 12) + '...' : item.cbxx }}</td>
             <td class="action-col">
+              <ActionButton v-if="isSuggestionDatabase" @click="onOpenBq(item)">标签</ActionButton>
               <ActionButton @click="onShowDetail(item)">详情</ActionButton>
               <img v-if="item.disabled" class="toggle-state-icon" src="~@/assets/img/qiyong.svg" alt="启用"
                 title="点击启用" @click="enableRow(item)" />
@@ -56,6 +57,7 @@
             <td class="col-seq">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
             <td class="col-title" :title="item.title">{{ shortTitle(item.title) }}</td>
             <td class="action-col">
+              <ActionButton v-if="isSuggestionDatabase" @click="onOpenBq(item)">标签</ActionButton>
               <ActionButton @click="onShowDetail(item)">详情</ActionButton>
               <img v-if="item.disabled" class="toggle-state-icon" src="~@/assets/img/qiyong.svg" alt="启用"
                 title="点击启用" @click="enableRow(item)" />
@@ -105,6 +107,11 @@ export default {
     showStandardColumns() {
       const dataBases = Array.isArray(this.dataBase) ? this.dataBase : [this.dataBase]
       return dataBases.length > 0 && dataBases.every(dataBase => sourceList.includes(dataBase))
+    },
+    /** 建议库才展示行内「标签」按钮 */
+    isSuggestionDatabase() {
+      const dataBases = Array.isArray(this.dataBase) ? this.dataBase : [this.dataBase]
+      return dataBases.includes('jianyi')
     },
     isAllChecked() {
       const enabled = this.pagedData.filter(item => !item.disabled).map(item => item.id).filter(Boolean)
@@ -196,8 +203,8 @@ export default {
 .result-table {
   /* 容器比 min-width 宽时铺满容器，多出的宽度只由标题列吸收；更窄时按 min-width 撑开并横向滚动 */
   width: 100%;
-  /* 固定列合计 776px（含内边距/边框）+ 标题基准宽 150px（含内边距/边框）= 943px */
-  min-width: 943px;
+  /* 操作列加宽（140px → 190px，新增「标签」按钮）后，min-width 相应增加 50px */
+  min-width: 993px;
   border-collapse: collapse;
   font-size: 11px;
   table-layout: fixed;
@@ -220,9 +227,9 @@ export default {
   text-align: left;
 }
 
-/* 简表：列宽同样由语义类名控制；固定列合计 311px + 标题基准宽 250px（含内边距/边框）= 578px */
+/* 简表：列宽同样由语义类名控制；操作列加宽后 min-width 相应增加 50px */
 .result-table-compact {
-  min-width: 578px;
+  min-width: 628px;
 }
 
 .result-table th,
@@ -317,7 +324,7 @@ export default {
 }
 
 .action-col {
-  width: 140px;
+  width: 190px;
 }
 
 .action-col .btn {

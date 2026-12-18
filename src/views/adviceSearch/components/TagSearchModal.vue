@@ -1,6 +1,6 @@
 <!--
  * @Description: 标签检索弹框 —— 检索条件 + 标签表格（一级/二级/三级标签列使用下拉框渲染）
- * 说明：标签数据暂为本地 mock，后端接口就绪后替换 fetchData() 即可。
+ * 说明：接口返回每条记录含 tagList（多个 { tag1, tag2, tag3 } 组合），展开为表格行展示。
 -->
 <template>
   <div>
@@ -21,7 +21,15 @@
           </div>
           <div class="tag-search-item">
           <label class="tag-search-label">操作时间：</label>
-          <input v-model="query.operateTime" class="tag-search-input" placeholder="请输入" type="text" @keyup.enter="handleSearch" />
+          <el-date-picker
+            v-model="query.date"
+            class="tag-search-date-picker"
+            type="date"
+            format="yyyy/MM/dd"
+            value-format="yyyy/MM/dd"
+            placeholder="请选择日期"
+            clearable
+          />
           </div>
           <div class="tag-search-item">
             <label class="tag-search-label">操作人：</label>
@@ -51,30 +59,60 @@
           <el-table-column type="index" label="序号" width="68" align="center"></el-table-column>
           <el-table-column label="一级标签" min-width="150">
             <template slot-scope="{ row }">
-              <el-select v-model="row.level1" class="tag-row-select" size="mini" placeholder="请选择" @change="onRowLevel1Change(row)">
-                <el-option v-for="opt in level1Options" :key="opt" :label="opt" :value="opt"></el-option>
-              </el-select>
+              <div class="tag-cell-selects">
+                <el-select
+                  v-for="(tag, tagIndex) in row.tagList"
+                  :key="tagIndex"
+                  v-model="tag.level1"
+                  class="tag-row-select"
+                  size="mini"
+                  placeholder="请选择"
+                  @change="onRowLevel1Change(tag)"
+                >
+                  <el-option v-for="opt in levelOptions.level1" :key="opt" :label="opt" :value="opt"></el-option>
+                </el-select>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="二级标签" min-width="150">
             <template slot-scope="{ row }">
-              <el-select v-model="row.level2" class="tag-row-select" size="mini" placeholder="请选择" @change="onRowLevel2Change(row)">
-                <el-option v-for="opt in level2OptionsOf(row.level1)" :key="opt" :label="opt" :value="opt"></el-option>
-              </el-select>
+              <div class="tag-cell-selects">
+                <el-select
+                  v-for="(tag, tagIndex) in row.tagList"
+                  :key="tagIndex"
+                  v-model="tag.level2"
+                  class="tag-row-select"
+                  size="mini"
+                  placeholder="请选择"
+                  @change="onRowLevel2Change(tag)"
+                >
+                  <el-option v-for="opt in level2OptionsOf(tag)" :key="opt" :label="opt" :value="opt"></el-option>
+                </el-select>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="三级标签" min-width="150">
             <template slot-scope="{ row }">
-              <el-select v-model="row.level3" class="tag-row-select" size="mini" placeholder="请选择" @change="onRowLevel3Change(row)">
-                <el-option v-for="opt in level3OptionsOf(row.level2)" :key="opt" :label="opt" :value="opt"></el-option>
-              </el-select>
+              <div class="tag-cell-selects">
+                <el-select
+                  v-for="(tag, tagIndex) in row.tagList"
+                  :key="tagIndex"
+                  v-model="tag.level3"
+                  class="tag-row-select"
+                  size="mini"
+                  placeholder="请选择"
+                  @change="onRowLevel3Change(tag)"
+                >
+                  <el-option v-for="opt in level3OptionsOf(tag)" :key="opt" :label="opt" :value="opt"></el-option>
+                </el-select>
+              </div>
             </template>
           </el-table-column>
           <el-table-column prop="firstSaveTime" label="首次保存时间" width="108"></el-table-column>
           <el-table-column prop="operator" label="操作人" width="80"></el-table-column>
           <el-table-column label="操作" width="100" align="center">
             <template slot-scope="{ row }">
-              <button class="btn btn-outline btn-sm" @click="handleQuote(row)">查看</button>
+              <button class="btn btn-outline btn-sm" @click="handleDetail(row)">查看</button>
             </template>
           </el-table-column>
         </el-table>
@@ -86,7 +124,7 @@
           class="tag-search-pagination"
           :current-page="page"
           :page-size="pageSize"
-          :total="filteredRows.length"
+          :total="rows.length"
           layout="total, prev, pager, next"
           background
           @current-change="handlePageChange"
@@ -98,120 +136,95 @@
 </template>
 
 <script>
-/* ==================== 标签 mock 数据（待后端接口替换） ==================== */
-const LEVEL1_OPTIONS = ['经济建设', '政治建设', '文化建设', '社会建设', '生态文明建设']
-
-const LEVEL2_MAP = {
-  经济建设: ['财政金融', '产业发展', '基础设施', '营商环境', '科技创新'],
-  政治建设: ['法治建设', '民主政治', '政府治理'],
-  文化建设: ['文化事业', '文化产业', '文化传承'],
-  社会建设: ['教育发展', '医疗卫生', '社会保障', '就业创业'],
-  生态文明建设: ['污染防治', '生态保护', '绿色低碳']
-}
-
-const LEVEL3_MAP = {
-  财政金融: ['税收政策', '金融服务', '债券管理'],
-  产业发展: ['现代农业', '先进制造', '数字经济', '现代服务业'],
-  基础设施: ['交通设施', '水利设施', '新基建'],
-  营商环境: ['简政放权', '市场监管', '对外开放'],
-  科技创新: ['基础研究', '成果转化', '人才引育'],
-  法治建设: ['立法工作', '执法监督', '司法公正'],
-  民主政治: ['人大监督', '政协协商', '基层民主'],
-  政府治理: ['数字政府', '政务服务', '廉洁政府'],
-  文化事业: ['公共文化', '文化惠民'],
-  文化产业: ['文旅融合', '文化品牌'],
-  文化传承: ['文物保护', '非遗传承', '古籍整理'],
-  教育发展: ['义务教育', '职业教育', '高等教育'],
-  医疗卫生: ['医疗资源', '公共卫生', '医疗保障'],
-  社会保障: ['养老服务', '住房保障', '社会救助'],
-  就业创业: ['稳就业', '技能培训', '创业扶持'],
-  污染防治: ['大气治理', '水污染治理', '土壤修复'],
-  生态保护: ['生态修复', '生物多样性', '国家公园'],
-  绿色低碳: ['碳达峰碳中和', '清洁能源', '节能降碳']
-}
-
-const MOCK_ROWS = [
-  { tagName: '义务教育均衡发展', level1: '社会建设', level2: '教育发展', level3: '义务教育', createTime: '2026-07-20 10:30:00', creator: '张伟' },
-  { tagName: '数字乡村建设', level1: '经济建设', level2: '产业发展', level3: '数字经济', createTime: '2026-07-20 11:05:00', creator: '李娜' },
-  { tagName: '大气污染防治攻坚', level1: '生态文明建设', level2: '污染防治', level3: '大气治理', createTime: '2026-07-21 09:12:00', creator: '王强' },
-  { tagName: '养老服务体系建设', level1: '社会建设', level2: '社会保障', level3: '养老服务', createTime: '2026-07-21 14:48:00', creator: '赵敏' },
-  { tagName: '新基建投资布局', level1: '经济建设', level2: '基础设施', level3: '新基建', createTime: '2026-07-22 08:20:00', creator: '陈杰' },
-  { tagName: '知识产权保护立法', level1: '政治建设', level2: '法治建设', level3: '立法工作', createTime: '2026-07-22 16:40:00', creator: '刘洋' },
-  { tagName: '非遗传承进校园', level1: '文化建设', level2: '文化传承', level3: '非遗传承', createTime: '2026-07-23 10:15:00', creator: '孙丽' },
-  { tagName: '清洁能源产业发展', level1: '生态文明建设', level2: '绿色低碳', level3: '清洁能源', createTime: '2026-07-23 15:33:00', creator: '周涛' },
-  { tagName: '乡村医疗卫生补短板', level1: '社会建设', level2: '医疗卫生', level3: '医疗资源', createTime: '2026-07-24 09:50:00', creator: '吴敏' },
-  { tagName: '高校毕业生就业帮扶', level1: '社会建设', level2: '就业创业', level3: '稳就业', createTime: '2026-07-24 13:26:00', creator: '郑凯' },
-  { tagName: '智慧政务一网通办', level1: '政治建设', level2: '政府治理', level3: '数字政府', createTime: '2026-07-25 10:02:00', creator: '冯雪' },
-  { tagName: '长江流域生态修复', level1: '生态文明建设', level2: '生态保护', level3: '生态修复', createTime: '2026-07-25 17:18:00', creator: '许光' }
-]
+import { tagTaskSearch, tagTaskDetail } from '../../../api/zytask'
 
 export default {
   name: 'TagSearchModal',
   props: {
     visible: { type: Boolean, default: false }
   },
-  emits: ['close', 'quote'],
+  emits: ['close'],
   data() {
     return {
-      level1Options: LEVEL1_OPTIONS,
-      level2Map: LEVEL2_MAP,
-      level3Map: LEVEL3_MAP,
       rows: [],
+      /** 接口返回的全部标签组合快照，用于生成下拉选项（避免编辑行内下拉时选项丢失） */
+      tagOptionList: [],
       loading: false,
-      query: { allTag: '', operateTime: '', operator: '', level1: '', level2: '', level3: '' },
+      query: { allTag: '', date: '', operator: '', level1: '', level2: '', level3: '' },
       page: 1,
       pageSize: 10
     }
   },
   watch: {
     visible(val) {
-      // 每次打开重置到初始状态
+      // 每次打开重置到初始状态并加载列表
       if (val) {
         this.handleReset()
+        this.handleSearch()
       }
     }
   },
   computed: {
-    // 检索条件下的结果集（本地 mock 过滤，接口就绪后改由 fetchData 返回）
-    filteredRows() {
-      const q = this.query
-      return this.rows.filter(row => {
-        if (q.allTag && ![row.tagName, row.level1, row.level2, row.level3].join(' ').includes(q.allTag)) return false
-        if (q.operateTime && !String(row.firstSaveTime).includes(q.operateTime)) return false
-        if (q.operator && !String(row.operator).includes(q.operator)) return false
-        if (q.level1 && !row.level1.includes(q.level1)) return false
-        if (q.level2 && !row.level2.includes(q.level2)) return false
-        if (q.level3 && !row.level3.includes(q.level3)) return false
-        return true
-      })
-    },
     pagedRows() {
       const start = (this.page - 1) * this.pageSize
-      return this.filteredRows.slice(start, start + this.pageSize)
+      return this.rows.slice(start, start + this.pageSize)
     },
-    // 检索条件里的二级标签下拉：未选一级时展示全部二级
-    level2SearchOptions() {
-      return this.level2OptionsOf(this.query.level1)
-    },
-    // 检索条件里的三级标签下拉：未选二级时展示全部三级
-    level3SearchOptions() {
-      return this.level3OptionsOf(this.query.level2)
+    /**
+     * 由检索结果汇总标签层级选项：
+     * 一级选项取所有 tag1；二级按 tag1 → tag2 的对应关系归类；
+     * 三级按 (tag1, tag2) → tag3 的对应关系归类。
+     */
+    levelOptions() {
+      const level1 = []
+      const level2Map = {}
+      const level3Map = {}
+      const addUnique = (list, value) => {
+        const val = String(value || '').trim()
+        if (val && !list.includes(val)) list.push(val)
+      }
+      this.tagOptionList.forEach(tag => {
+        const l1 = tag && tag.level1 !== undefined && tag.level1 !== null ? String(tag.level1).trim() : ''
+        const l2 = tag && tag.level2 !== undefined && tag.level2 !== null ? String(tag.level2).trim() : ''
+        const l3 = tag && tag.level3 !== undefined && tag.level3 !== null ? String(tag.level3).trim() : ''
+        if (l1) addUnique(level1, l1)
+        if (l1 && l2) {
+          if (!level2Map[l1]) level2Map[l1] = []
+          addUnique(level2Map[l1], l2)
+        }
+        if (l1 && l2 && l3) {
+          const key = `${l1}\u0000${l2}`
+          if (!level3Map[key]) level3Map[key] = []
+          addUnique(level3Map[key], l3)
+        }
+      })
+      return { level1, level2Map, level3Map }
     }
-  },
-  created() {
-    this.fetchData()
   },
   methods: {
     /* ====== 标签层级选项 ====== */
-    // 某一级标签下的二级标签选项；未选一级时返回全部二级标签
-    level2OptionsOf(level1) {
-      if (level1 && this.level2Map[level1]) return this.level2Map[level1]
-      return Object.values(this.level2Map).flat()
+    // 某一级标签下的二级标签选项（仅返回该行层级对应选项）
+    level2OptionsOf(row) {
+      const data = row || {}
+      const level1 = String(data.level1 || '').trim()
+      const options = this.levelOptions.level2Map[level1]
+        ? [...this.levelOptions.level2Map[level1]]
+        : []
+      const current = String(data.level2 || '').trim()
+      if (current && !options.includes(current)) options.unshift(current)
+      return options
     },
-    // 某一级标签下的三级标签选项；未选二级时返回全部三级标签
-    level3OptionsOf(level2) {
-      if (level2 && this.level3Map[level2]) return this.level3Map[level2]
-      return Object.values(this.level3Map).flat()
+    // 某一级标签下的三级标签选项（仅返回该行层级对应选项）
+    level3OptionsOf(row) {
+      const data = row || {}
+      const level1 = String(data.level1 || '').trim()
+      const level2 = String(data.level2 || '').trim()
+      const key = `${level1}\u0000${level2}`
+      const options = this.levelOptions.level3Map[key]
+        ? [...this.levelOptions.level3Map[key]]
+        : []
+      const current = String(data.level3 || '').trim()
+      if (current && !options.includes(current)) options.unshift(current)
+      return options
     },
 
     /* ====== 表格内下拉变更：选中上一级后清空下一级，避免层级不匹配 ====== */
@@ -224,34 +237,166 @@ export default {
     },
     onRowLevel3Change() {},
 
-    /* ====== 交互 ====== */
+    /* ====== 接口检索 ====== */
+    pickResponseList(res) {
+      const data = res && res.data !== undefined ? res.data : res
+      if (Array.isArray(data)) return data
+      if (data && typeof data === 'object') {
+        for (const key of ['list', 'items', 'records', 'data']) {
+          if (Array.isArray(data[key])) return data[key]
+        }
+      }
+      return []
+    },
+    /**
+     * 接口单条记录渲染为表格一行（与接口返回条数一致）：
+     * 记录形如 { date, tagList: [{ tag1, tag2, tag3 }, ...], taskId, userName }，
+     * 该记录的多个标签组合保存在 row.tagList 中，在标签列内逐个展示下拉框。
+     */
+    normalizeRows(list) {
+      const toText = value => (value === undefined || value === null ? '' : String(value).trim())
+      const optionTags = []
+      const rows = (Array.isArray(list) ? list : []).map((item, index) => {
+        const record = item || {}
+        const rawTagList = Array.isArray(record.tagList) ? record.tagList : []
+        const tagList = rawTagList.map(tag => {
+          const t = tag || {}
+          const entry = {
+            level1: toText(t.tag1 !== undefined && t.tag1 !== null ? t.tag1 : t.level1),
+            level2: toText(t.tag2 !== undefined && t.tag2 !== null ? t.tag2 : t.level2),
+            level3: toText(t.tag3 !== undefined && t.tag3 !== null ? t.tag3 : t.level3)
+          }
+          optionTags.push({ ...entry })
+          return entry
+        })
+        if (!tagList.length) {
+          tagList.push({ level1: '', level2: '', level3: '' })
+        }
+        const operator = record.username !== undefined
+          ? record.username
+          : (record.userName !== undefined ? record.userName : (record.operator || ''))
+        const firstSaveTime = record.firstSaveTime !== undefined
+          ? record.firstSaveTime
+          : (record.date !== undefined ? record.date : (record.createTime || ''))
+        const taskId = record.taskId !== undefined && record.taskId !== null ? record.taskId : ''
+        return {
+          ...record,
+          id: record.id !== undefined && record.id !== null ? record.id : (taskId || `tag_${index + 1}`),
+          taskId,
+          tagList,
+          tagName: record.tagName || record.tagAll || (tagList[0] && tagList[0].level1) || '',
+          firstSaveTime,
+          operator
+        }
+      })
+      this.tagOptionList = optionTags
+      return rows
+    },
     fetchData() {
       this.loading = true
-      window.setTimeout(() => {
-        this.rows = Array.from({ length: 100 }, (_, index) => {
-          const row = MOCK_ROWS[index % MOCK_ROWS.length]
-          return {
-            ...row,
-            firstSaveTime: row.firstSaveTime || row.createTime.split(' ')[0].replace(/-/g, '/'),
-            operator: row.operator || row.creator
+      const params = {
+        tagAll: this.query.allTag || '',
+        date: this.query.date || '',
+        username: this.query.operator || '',
+        tag1: this.query.level1 || '',
+        tag2: this.query.level2 || '',
+        tag3: this.query.level3 || ''
+      }
+      return tagTaskSearch(params)
+        .then(res => {
+          const hasStatus = res && (
+            res.code !== undefined ||
+            res.success !== undefined ||
+            typeof res.result === 'number'
+          )
+          if (hasStatus && res.code !== 0 && res.success !== true && res.result !== 0) {
+            throw new Error((res && (res.message || res.msg)) || '标签检索失败')
           }
+          this.rows = this.normalizeRows(this.pickResponseList(res))
         })
-        this.loading = false
-      }, 2000)
+        .catch(err => {
+          this.rows = []
+          this.tagOptionList = []
+          this.$message && this.$message.error((err && err.message) || '标签检索失败')
+        })
+        .finally(() => {
+          this.loading = false
+        })
     },
     handleSearch() {
       this.page = 1
+      return this.fetchData()
     },
     handleReset() {
-      this.query = { allTag: '', operateTime: '', operator: '', level1: '', level2: '', level3: '' }
+      this.query = { allTag: '', date: '', operator: '', level1: '', level2: '', level3: '' }
       this.page = 1
     },
     handlePageChange(page) {
       this.page = page
     },
-    handleQuote(row) {
-      this.$emit('quote', row)
-      this.$emit('close')
+    /**
+     * 解析详情接口返回：
+     * 数据结构为 { date, list: [{ adviceId, tag1, tag2, tag3, taglist, type, title, session,
+     * representative, delegation, cbxx, data_base, uniqueId, ... }], taskId, userName }
+     */
+    extractDetailData(res) {
+      const unwrap = value => {
+        if (typeof value === 'string') {
+          try {
+            return unwrap(JSON.parse(value))
+          } catch (e) {
+            return { list: [], meta: {} }
+          }
+        }
+        if (!value || typeof value !== 'object') return { list: [], meta: {} }
+        if (Array.isArray(value)) {
+          // 分组数组 [{ date, list: [...] }]：合并各组 list
+          if (value.some(v => v && typeof v === 'object' && Array.isArray(v.list))) {
+            const merged = []
+            let meta = {}
+            value.forEach(v => {
+              if (v && Array.isArray(v.list)) {
+                merged.push(...v.list)
+                if (!Object.keys(meta).length) meta = v
+              } else if (v) {
+                merged.push(v)
+              }
+            })
+            return { list: merged, meta }
+          }
+          return { list: value, meta: {} }
+        }
+        if (Array.isArray(value.list)) return { list: value.list, meta: value }
+        // 兼容外层再包一层 data 的情况
+        if (value.data !== undefined && value.data !== value) {
+          const inner = unwrap(value.data)
+          if (inner.list.length) return { list: inner.list, meta: { ...value, ...inner.meta } }
+        }
+        return { list: [], meta: {} }
+      }
+      const body = res && res.data !== undefined ? res.data : res
+      return unwrap(body)
+    },
+    /** 查看/详情：调用 task/tagTaskDetail，取返回数据中的 list 渲染到右侧 ClusterResultTable */
+    async handleDetail(row) {
+      if (!row) return
+      const taskId = row.taskId !== undefined && row.taskId !== null ? row.taskId : ''
+      try {
+        const res = await tagTaskDetail({ taskId })
+        if (res && res.code !== undefined && res.code !== 0) {
+          throw new Error(res.message || res.msg || '获取标签详情失败')
+        }
+        const { list, meta } = this.extractDetailData(res)
+        if (!list.length) {
+          this.$message && this.$message.warning('该标签任务暂无数据')
+          return
+        }
+        // 用详情 list 替换右侧结果表格数据
+        this.$store.dispatch('adviceCluster/showTagDetailResults', { list, meta, taskId })
+        this.$emit('close')
+      } catch (err) {
+        this.$message && this.$message.error((err && err.message) || '获取标签详情失败')
+      }
     }
   }
 }
@@ -329,7 +474,7 @@ export default {
   margin-right: 16px;
 }
 .tag-search-form > *:last-child {
-  margin-right: 0;
+  /* margin-right: 0; */
 }
 .tag-search-query-box,
 .tag-search-actions-box {
@@ -381,6 +526,24 @@ export default {
 .tag-search-input:focus {
   border-color: var(--primary-red, #c9190b);
 }
+.tag-search-date-picker {
+  flex: 1;
+  min-width: 0;
+  max-width: 166px;
+}
+:deep(.tag-search-date-picker.el-date-editor) {
+  width: 166px;
+}
+:deep(.tag-search-date-picker .el-input__inner) {
+  height: 28px;
+  line-height: 28px;
+  padding: 0 30px 0 30px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+:deep(.tag-search-date-picker .el-input__icon) {
+  line-height: 28px;
+}
 .tag-search-select {
   width: 150px;
 }
@@ -406,6 +569,9 @@ export default {
 }
 .tag-row-select {
   width: 100%;
+}
+.tag-cell-selects .tag-row-select + .tag-row-select {
+  margin-top: 4px;
 }
 :deep(.tag-search-header-cell) {
   background: var(--table-header, #f7f8fa) !important;

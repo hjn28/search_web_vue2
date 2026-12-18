@@ -109,7 +109,10 @@ const API = {
     saveDatabase: '/task/saveDatabase',
     searchDbInformation: '/task/searchDbInformation',
     updateVitalTask: '/task/updateVitalTask',
-    documentDetail: '/task/documentDetail'
+    documentDetail: '/task/documentDetail',
+    tagTaskSave: '/task/tagTaskSave',
+    tagTaskSearch: '/task/tagTaskSearch',
+    tagTaskDetail: '/task/tagTaskDetail'
   },
 
   // ========== 代表信息检索 ===========

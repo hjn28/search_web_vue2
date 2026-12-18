@@ -106,6 +106,14 @@
       </div>
     </div>
 
+    <!-- ---- 打入标签弹框（打入标签 / 行标签 共用，仅建议库可用） ---- -->
+    <TagAssignModal
+      :visible="tagAssignVisible"
+      :tree-data="tagTreeData"
+      @close="tagAssignVisible = false"
+      @save="onTagSave"
+    />
+
     <!-- ---- 主面板 ---- -->
     <div class="panel result-panel">
       <div class="result-header">
@@ -117,9 +125,20 @@
       <!-- ---- 操作栏 ---- -->
       <div class="action-bar">
         <div v-if="actionBarViewMode === viewModeEnum.table" class="action-row">
-          <button class="btn btn-outline btn-sm" :disabled="!tableData.length" @click="toggleSelectAll">
-            {{ isAllChecked ? '取消全选' : '全选' }}
-          </button>
+          <div class="select-all-switch">
+            <span class="select-all-label">全选：</span>
+            <button
+              type="button"
+              class="switch-toggle"
+              :class="{ 'is-open': isAll }"
+              role="switch"
+              :aria-checked="isAll ? 'true' : 'false'"
+              @click="toggleIsAll"
+            >
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span class="switch-text">{{ isAll ? '打开' : '关闭' }}</span>
+            </button>
+          </div>
           <button class="btn btn-outline btn-sm" :disabled="!selectedIds.length" @click="openGenerateReportModal()">生成报告</button>
           <!-- 字体设置为楷体 -->
           <div style="font-family: 'KaiTi', 'STKaiti', '楷体', serif !important;font-size: 12px;margin-right:10px;">
@@ -132,6 +151,15 @@
           <button class="btn btn-outline btn-sm" :disabled="!selectedIds.length" @click="outputRepresentatives">输出列表</button>
           <button class="btn btn-outline btn-sm" @click="rwdlQuery">任务队列</button>
           <button class="btn btn-outline btn-sm" @click="resetTableSelection">重置</button>
+          <!-- 打入标签：仅建议库显示，提交已保存的标签数据 -->
+          <button
+            v-if="isSuggestionDatabase"
+            class="btn btn-outline btn-sm"
+            :disabled="tagSaving"
+            @click="submitTagTask()"
+          >
+            打入标签
+          </button>
         </div>
 
         <div v-else-if="actionBarViewMode === viewModeEnum.summary" class="detail-header-actions">
@@ -179,6 +207,7 @@
           @update:selected-ids="onUpdateSelectedIds"
           @update:pagination="onUpdatePagination"
           @view-detail="onViewDetail"
+          @open-bq="openTagSearch"
         />
         <template v-else-if="viewMode === viewModeEnum.summary">
           <!-- 分析报告 -->
@@ -241,8 +270,9 @@
 import VueOfficeDocx from '@vue-office/docx'
 import { saveAs } from 'file-saver'
 import '@vue-office/docx/lib/index.css'
-import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult, searchDbInformation, getFile, getDocumentDetail } from '../../../api/zytask'
+import { searchZFZhaiyao, taskQuery, taskIdQuery, deleteIds, updateResult, getNewResult, searchDbInformation, getFile, getDocumentDetail, tagTaskSave } from '../../../api/zytask'
 import ClusterResultTable from './ClusterResultTable.vue'
+import TagAssignModal from './TagAssignModal.vue'
 import ExpandResultsView from './ExpandResultsView.vue'
 import SummaryReportView from '../report/SummaryReportView.vue'
 import OverviewReportView from '../report/OverviewReportView.vue'
@@ -297,6 +327,7 @@ export default {
   name: 'AdviceClusterRight',
   components: {
     ClusterResultTable,
+    TagAssignModal,
     ExpandResultsView,
     SummaryReportView,
     OverviewReportView,
@@ -360,7 +391,17 @@ export default {
       docxSrc: 'static/综合分析功能说明手册.docx',
 
       /* ---- 标签树弹窗 ---- */
-      bqTreeVisible: false
+      bqTreeVisible: false,
+      /** 标签弹框（行内「标签」按钮入口） */
+      tagAssignVisible: false,
+      /** 行「标签」按钮对应的当前行数据 */
+      tagTargetRow: null,
+      /** 已保存的标签数据（行 id → { rowId, adviceId, type, tag1, tag2, tag3, date }） */
+      tagSaveMap: {},
+      /** 分类体系树数据（随标签保存记录，供打入标签接口提交） */
+      tagCategoryTree: [],
+      /** 打入标签提交中 */
+      tagSaving: false
     }
   },
   computed: {
@@ -378,6 +419,7 @@ export default {
     ...mapState('adviceCluster', [
       'tableData',
       'resultDataBase',
+      'isAll',
       'pagination',
       'selectedIds',
       'hasSearched',
@@ -405,13 +447,78 @@ export default {
     },
 
     /**
-     * 承办信息仅建议库（来源库 jianyi）有数据，其他来源库不展示该列。
-     * 取当前结果集的来源库（检索返回时写入），不跟随左侧库类型的即时切换。
+     * 当前结果集是否为建议库（来源库 jianyi）。
+     * 用于承办信息、标签等仅建议库可见的功能，取检索返回时写入的来源库。
      */
-    showCbxx() {
+    isSuggestionDatabase() {
       return Array.isArray(this.resultDataBase)
         ? this.resultDataBase.includes('jianyi')
         : this.resultDataBase === 'jianyi'
+    },
+    showCbxx() {
+      return this.isSuggestionDatabase
+    },
+    /**
+     * 打入标签弹框「分类体系」树：
+     * 关键词数据（一级节点） + 构建分析的分类体系数据（树）拼接而成。
+     */
+    tagTreeData() {
+      const storeState = this.$store.state
+      const wordTemplate = storeState.wordTemplate || {}
+      const savedTemplate = storeState.template || {}
+      let categoryTree = []
+      if (wordTemplate.hasData && Array.isArray(wordTemplate.tree) && wordTemplate.tree.length) {
+        categoryTree = wordTemplate.tree
+      } else if (savedTemplate.hasData && Array.isArray(savedTemplate.tree) && savedTemplate.tree.length) {
+        categoryTree = savedTemplate.tree
+      }
+      // 无模板树时，使用左侧分类体系/关键词文本构造一级节点
+      if (!categoryTree.length) {
+        const themes = Array.isArray(this.taskAiParams && this.taskAiParams.theme)
+          ? this.taskAiParams.theme
+          : []
+        categoryTree = TreeHelper.buildTreeFromWords(themes)
+      }
+
+      const treeNames = new Set()
+      const collectTreeNames = nodes => {
+        (Array.isArray(nodes) ? nodes : []).forEach(node => {
+          if (!node) return
+          const name = String(node.name || '').trim()
+          if (name) treeNames.add(name)
+          collectTreeNames(node.children)
+        })
+      }
+      collectTreeNames(categoryTree)
+
+      // 关键词作为独立一级节点（已存在于分类体系树中的名称不重复添加）
+      const keywordNodes = []
+      const existingNames = new Set(treeNames)
+      const keywordWords = Array.isArray(this.leftKeywords) ? this.leftKeywords : []
+      keywordWords.forEach((word, index) => {
+        const name = String(word || '').trim()
+        if (!name || existingNames.has(name)) return
+        existingNames.add(name)
+        keywordNodes.push({ id: `kw-${index + 1}`, name, children: [] })
+      })
+
+      // 分类体系树节点 id 统一加前缀，避免与关键词节点冲突
+      const normalizeNodes = (nodes, prefix) => {
+        return (Array.isArray(nodes) ? nodes : [])
+          .map((node, index) => {
+            const name = String(node && node.name !== undefined && node.name !== null ? node.name : '').trim()
+            if (!name) return null
+            const id = `${prefix}-${index + 1}`
+            return {
+              id,
+              name,
+              children: normalizeNodes(node && node.children, id)
+            }
+          })
+          .filter(Boolean)
+      }
+
+      return keywordNodes.concat(normalizeNodes(categoryTree, 'cls'))
     },
     dailyProposalDatePickerOptions() {
       const year = window.getCongressSessionYear(this.dailyProposalSession)
@@ -686,6 +793,10 @@ export default {
     },
 
     /* ==================== 行选择（全选/重置） ==================== */
+    /** 右侧「全选」开关切换，仅修改检索参数 return_all_ids 的值 */
+    toggleIsAll() {
+      this.$store.commit('adviceCluster/SET_IS_ALL', !this.isAll)
+    },
     selectAllRows() {
       this.onUpdateSelectedIds(
         this.tableData.filter(item => !item.disabled && item.id).map(item => item.id)
@@ -961,11 +1072,35 @@ export default {
         })
         .catch(() => {})
     },
-    /** 生成报告入参：取勾选数据的 uniqueId 组成 all_uniqueIds 数组 */
+    /**
+     * 生成报告入参：按来源库归类勾选数据的 uniqueId，
+     * 格式为 [{ jianyi: [uniqueId, ...] }] / [{ yian: [...] }] / [{ yusuan: [...] }]。
+     */
     collectSelectedUniqueIds(selected) {
-      return (Array.isArray(selected) ? selected : [])
+      const ids = (Array.isArray(selected) ? selected : [])
         .map(item => (item ? item.uniqueId : undefined))
         .filter(id => id !== undefined && id !== null && id !== '')
+      const dataBase = this.resolveReportDataBase(selected)
+      return dataBase ? [{ [dataBase]: ids }] : []
+    },
+    /** 解析报告入参使用的来源库 key：优先勾选行 data_base，其次当前结果集来源库，最后左侧来源库 */
+    resolveReportDataBase(selected) {
+      const supported = ['jianyi', 'yian', 'yusuan']
+      const pickSupported = value => {
+        const list = Array.isArray(value) ? value : [value]
+        return list
+          .map(item => String(item || '').trim())
+          .find(item => supported.includes(item)) || ''
+      }
+      const rows = Array.isArray(selected) ? selected : []
+      for (let i = 0; i < rows.length; i++) {
+        const matched = rows[i] ? pickSupported(rows[i].data_base) : ''
+        if (matched) return matched
+      }
+      const fromResult = pickSupported(this.resultDataBase)
+      if (fromResult) return fromResult
+      const fromLeft = pickSupported(this.taskAiParams && this.taskAiParams.database)
+      return fromLeft || 'jianyi'
     },
     estimateTaskTime(recordCount, secondsPerRecord) {
       const totalSeconds = Math.max(0, recordCount * secondsPerRecord)
@@ -1386,8 +1521,102 @@ export default {
       })
     },
 
-    /* ==================== 标签树弹窗 ==================== */
+    /* ==================== 标签弹框 ==================== */
     closeBqTreeModal() { this.bqTreeVisible = false },
+    /** 点击操作列「标签」打开标签弹框（仅建议库可用） */
+    openTagSearch(item) {
+      if (!this.isSuggestionDatabase) return
+      if (!item || item.id === undefined || item.id === null) return
+      this.tagTargetRow = item
+      this.tagAssignVisible = true
+    },
+    /** 标签弹框保存：按当前行记录标签数据，并把当前行选中 */
+    onTagSave(tags) {
+      const row = this.tagTargetRow
+      if (!row) return
+      const payload = tags || {}
+      const rowId = row.id
+      const savedItem = {
+        rowId,
+        adviceId: row.uniqueId !== undefined && row.uniqueId !== null ? row.uniqueId : '',
+        type: payload.type,
+        tag1: payload.tag1 || '',
+        tag2: payload.tag2 || '',
+        tag3: payload.tag3 || '',
+        date: this.formatTagDate()
+      }
+      this.tagSaveMap = { ...this.tagSaveMap, [rowId]: savedItem }
+      if (Array.isArray(payload.treeData)) {
+        this.tagCategoryTree = payload.treeData
+      }
+      // 保存后选中当前数据
+      if (!this.selectedIds.includes(rowId)) {
+        this.onUpdateSelectedIds([...this.selectedIds, rowId])
+      }
+      this.tagAssignVisible = false
+      this.tagTargetRow = null
+    },
+    /** 当前登录用户名 */
+    resolveUserName() {
+      try {
+        const info = JSON.parse(localStorage.getItem('userInfo') || '{}') || {}
+        return info.user_name || info.userName || info.realName || info.name || ''
+      } catch (_) {
+        return ''
+      }
+    },
+    /** 当前时间格式：2026/12/16 17:59 */
+    formatTagDate(date = new Date()) {
+      const pad = num => String(num).padStart(2, '0')
+      return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    },
+    /** 点击「打入标签」：提交已保存的标签数据到 task/tagTaskSave */
+    async submitTagTask() {
+      if (!this.isSuggestionDatabase || this.tagSaving) return
+      const list = this.selectedIds
+        .map(id => this.tagSaveMap[id])
+        .filter(Boolean)
+        .map(item => ({
+          adviceId: item.adviceId,
+          type: item.type,
+          tag1: item.tag1,
+          tag2: item.tag2,
+          tag3: item.tag3,
+          date: item.date
+        }))
+      if (!list.length) {
+        this.showAlert('请先对选中的数据通过操作列「标签」保存标签')
+        return
+      }
+      try {
+        await this.$confirm(`当前选中 ${list.length} 条数据，确定打入标签吗？`, '提示', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        })
+      } catch (_) {
+        return
+      }
+      const params = {
+        userName: this.resolveUserName(),
+        treeData: this.tagCategoryTree || [],
+        list
+      }
+      this.tagSaving = true
+      try {
+        const res = await tagTaskSave(params)
+        if (res && res.code === apiCode.ok) {
+          this.$message && this.$message({ message: (res && (res.data || res.message)) || '标签保存成功', type: 'success' })
+          this.tagSaveMap = {}
+        } else {
+          this.$message && this.$message({ message: (res && (res.message || res.msg)) || '标签保存失败', type: 'error' })
+        }
+      } catch (_) {
+        this.$message && this.$message({ message: '标签保存失败', type: 'error' })
+      } finally {
+        this.tagSaving = false
+      }
+    },
 
     /* ==================== 开发调试 ==================== */
     showLocalReport(data) {
@@ -1437,6 +1666,57 @@ export default {
 
 .action-row .btn {
   margin-right: 8px;
+}
+
+/* 全选开关 */
+.select-all-switch {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+  font-size: 12px;
+  color: #4d4d4d;
+}
+.switch-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.switch-track {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: #c0c4cc;
+  transition: background-color 0.2s;
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s;
+}
+.switch-toggle.is-open .switch-track {
+  background: var(--primary-red, #c9190b);
+}
+.switch-toggle.is-open .switch-thumb {
+  transform: translateX(16px);
+}
+.switch-text {
+  margin-left: 4px;
+  font-size: 12px;
+  color: #666;
+}
+.switch-toggle.is-open .switch-text {
+  color: var(--primary-red, #c9190b);
 }
 
 .result-header {

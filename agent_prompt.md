@@ -1368,3 +1368,117 @@
 - 接收时间：2026-12-16 15:17:53
 - 处理状态：已完成
 - 执行说明：AdviceClusterRight.vue 中 submitSummaryGenerate 与 submitReportGenerate 的 aiObj 入参由 obj: selected 改为 all_uniqueIds: this.collectSelectedUniqueIds(selected)，该方法从勾选数据中提取 uniqueId 组成去空数组；任务队列 continue 生成（type '2'）保持不变。eslint 通过。
+### 15:21:36
+- 原始提示词：<ide_selection>The user selected the lines 14 to 14 from d:\CSC\RD\search_web\src\views\adviceSearch\components\FilterConditions.vue: 原系统搜索查询  This may or may not be related to the current task.</ide_selection> 原系统搜索查询 按钮左边加入标签按钮，点击展示标签页；之前有写过标签页的界面；
+- 接收时间：2026-12-16 15:21:36
+- 处理状态：已完成
+- 执行说明：FilterConditions.vue 的「选定分析的范围」标题栏右侧按钮组新增「标签检索」按钮（位于「原系统搜索查询」左侧），点击设置 tagModalVisible = true 展示已接入的 TagSearchModal 标签检索弹框；标题栏右侧改用 .section-title-actions flex 布局并设置 8px 间距。eslint 通过。
+### 15:25:02
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 打标签涉及到的都是建议库；右侧界面的按钮的最右侧加入打入标签按钮；表格数据操作中加标签按钮；涉及到的标签都是增加建议库的权限判断；
+- 接收时间：2026-12-16 15:25:02
+- 处理状态：已完成
+- 执行说明：① FilterConditions 左侧「标签检索」按钮（与原系统搜索查询同组）加 v-if="selectedCategory === 'jianyi'" 仅建议库显示；② AdviceClusterRight 操作栏最右侧新增「打入标签」按钮、引入 TagSearchModal 弹框供打入标签/行标签共用，新增 isSuggestionDatabase 计算属性（按 resultDataBase 是否含 jianyi），按钮与 openTagSearch 均做建议库判断；监听表格 open-bq 事件；③ ClusterResultTable 操作列在「详情」前新增「标签」按钮（仅 dataBase 为建议库时显示），点击沿用 onOpenBq 触发 open-bq。eslint 通过。
+### 16:17:19
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\FilterConditions.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 表格中的操作列增加了标签按钮；操作列宽度同样要增加
+- 接收时间：2026-12-16 16:17:19
+- 处理状态：已完成
+- 执行说明：ClusterResultTable.vue 中 .action-col 宽度由 140px 调整为 190px，以容纳新增「标签」按钮 + 「详情」按钮 + 启用/禁用图标；标准表 min-width 由 943px 调整为 993px，简表 min-width 由 578px 调整为 628px，相关注释同步更新。
+### 16:24:40
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> all_uniqueIds 参数格式调整为 [{"jianyi": ["_id1", ...]}]，支持 jianyi/yian/yusuan
+- 接收时间：2026-12-16 16:24:40
+- 处理状态：已完成
+- 执行说明：该请求执行中被用户中断并由下一条补充说明（按来源库定义 key）替代，按合并后的下一条执行。
+### 16:25:18
+- 原始提示词：all_uniqueIds 参数格式调整为 [{"jianyi": ["_id1", ...]}]，根据选择不同的来源库，来定义参数；
+- 接收时间：2026-12-16 16:25:18
+- 处理状态：已完成
+- 执行说明：AdviceClusterRight.collectSelectedUniqueIds 改为返回 [{ [来源库]: [uniqueId, ...] }]（支持 jianyi/yian/yusuan）；新增 resolveReportDataBase 解析来源库 key，优先取勾选行 data_base，其次当前结果集 resultDataBase，最后左侧来源库 taskAiParams.database，均不匹配时回退 jianyi。eslint 通过。
+### 17:49:13
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\ClusterResultTable.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 点击标签 打开一个弹框，弹框中数据是三部分tab切换框；第一个是自定义；第二个是分类体系；第三个是建议分类；中间是内容；底部是取消和保存按钮；自定义的中间内容是一个标签：输入框；第二个分类体系是tree的形式，可以选中，但只能选择一个高亮；按照三级的原则赋值给tag1，tag2，tag3；第三个建议分类是二级菜单，来源于平台的接口返回的数据；这里的数据只有展示逻辑；所以选中这个tab的时候没有保存按钮；另外自定义和分类体系的tab二者只能选择一种 进行保存；自定义的是直接赋值给tag1；
+- 接收时间：2026-12-16 17:49:13
+- 处理状态：已完成
+- 执行说明：新增 TagAssignModal.vue：三 tab（自定义/分类体系/建议分类），自定义为「标签：」输入框保存时直接赋 tag1；分类体系用 el-tree 单选高亮（highlight-current），选中节点按路径三级赋 tag1/tag2/tag3，关键词作为一级节点与分类体系树拼接入树；建议分类调用 getProposalCategoryList 构建二级菜单仅展示且该 tab 隐藏保存按钮；自定义与分类体系互斥（输入自定义清空树选中，选树节点清空自定义）。AdviceClusterRight 引入 TagAssignModal 替换原 TagSearchModal，打入标签与行内标签按钮均打开该弹框，保存后本地记录 taggingMap 并关闭；新增 tagTreeData 计算属性合并关键词数据（leftKeywords）与分类体系树（wordTemplate.tree / template.tree / 左侧 theme 兜底）。eslint 通过。
+### 18:04:23
+- 原始提示词：<ide_selection>The user selected the lines 7 to 7 from Untitled-1: task/tagTaskSave  This may or may not be related to the current task.</ide_selection> 这个弹框还不是叫做打入标签；就是点击操作列中的标签打开的；保存之后是根绝选择的自定义好建议分类；这两个作为type的参数1、2来进行保存；当点击的标签后，保存之后，当前数据要选中；存起来的数据样式是 userName:当前登录用户, treeData:建议分类、对应的有, list:[   {     adviseId:当前行对应的uniqueId,     type:当前选中的自定义1，还是建议分类2,     tag1:'',     tag2:'',     tag3:'',     date:当前时间 格式为 2026/12/16 17:59   },   {        } ]这些数据是作为点击打入标签的时候，作为参数，task/tagTaskSave接口，post请求
+- 接收时间：2026-12-16 18:04:23
+- 处理状态：已完成
+- 执行说明：① TagAssignModal 标题改为「标签」，保存时按所选模式带 type（1=自定义，2=分类体系），并附带建议分类 treeData；② 操作列「标签」仍打开弹框，保存后按当前行 uniqueId 记录 { adviseId, type, tag1, tag2, tag3, date: YYYY/MM/DD HH:mm } 到 tagSaveMap，并把当前行加入 selectedIds 选中；③ 操作栏「打入标签」不再打开弹框，改为调用 POST /task/tagTaskSave（api/config.js + zytask.js 新增 tagTaskSave），提交 { userName（localStorage userInfo 当前登录用户）, treeData（建议分类树数据）, list（选中行对应的已保存标签数组）}，成功后清空已保存数据。eslint 通过。
+### 18:14:01
+- 原始提示词：<ide_opened_file>The user opened the file Untitled-1 in the IDE. This may or may not be related to the current task.</ide_opened_file> 点击打入标签的时候，弹出个提示选中多少条数据，增加一个确定的操作
+- 接收时间：2026-12-16 18:14:01
+- 处理状态：已完成
+- 执行说明：AdviceClusterRight.submitTagTask 在调用 tagTaskSave 前增加 this.$confirm 确认弹框，提示“当前选中 N 条数据，确定打入标签吗？”（N 为本次提交的 list 条数），按钮为确定/取消，取消则不请求，确定后才执行 POST。eslint 通过。
+
+## 2026-12-17
+### 10:11:51
+- 原始提示词：<ide_selection>The user selected the lines 5 to 5 from c:\Users\HJN\Desktop\三个请求方式.js: task/tagTaskSearch  This may or may not be related to the current task.</ide_selection> 标签检索界面，点击开始检索调用接口task/tagTaskSearch，参数传参tagAll,date,username,tag1,tag2,tag3;其中的操作时间对应的是date，这个对应的输入框改为日期选择器；
+- 接收时间：2026-12-17 10:11:51
+- 处理状态：已完成
+- 执行说明：① api/config.js 新增 task.tagTaskSearch = '/task/tagTaskSearch'，api/zytask.js 新增 tagTaskSearch(data) POST 方法；② TagSearchModal 操作时间输入框改为 el-date-picker（type=date，value-format/format=yyyy-MM-dd），query 字段 operateTime→date；开始检索（含打开弹框时自动检索）调用 tagTaskSearch，参数 tagAll/date/username/tag1/tag2/tag3 分别对应全量标签/操作时间/操作人/一~三级标签；移除本地 mock 过滤与 mock 数据加载，改为接口返回数据归一化后本地分页展示。eslint 通过。
+### 10:14:20
+- 原始提示词：日期格式改为yyyy/mm/dd
+- 接收时间：2026-12-17 10:14:20
+- 处理状态：已完成
+- 执行说明：TagSearchModal 的 el-date-picker 显示格式与值格式（format、value-format）均由 yyyy-MM-dd 改为 yyyy/MM/dd。
+### 14:57:52
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagAssignModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 在保存的时候 treeData数据没有分类体系数据写入；标签检索中点击详情调用的接口是task/tagTaskDetail，post请求，传参是taskId（当前行数据中的taskId，直接取这个值），
+- 接收时间：2026-12-17 14:57:52
+- 处理状态：已完成
+- 执行说明：① TagAssignModal 保存时 emit 的 treeData 由 proposalCategoryTree 改为 prop treeData（分类体系树数据），AdviceClusterRight 保存到 tagCategoryTree 并随 tagTaskSave 提交；② api/config.js 新增 task.tagTaskDetail = '/task/tagTaskDetail'，api/zytask.js 新增 tagTaskDetail(data) POST；TagSearchModal 操作列「查看」改调 handleDetail，使用当前行 row.taskId 作为参数请求 task/tagTaskDetail，成功后沿用原逻辑回传数据并关闭弹框，失败提示。eslint 通过。
+### 15:14:00
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagSearchModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 标签检索出来的数据，按照一个对象为一个整体，tag1是第一个，tag2，tag3；是分层级对应展示的；tag1有值，别的没有值，选中tag1的值；后两个tag2，tag3就是没有值的
+- 接收时间：2026-12-17 15:14:00
+- 处理状态：已完成
+- 执行说明：TagSearchModal 移除写死的 mock 标签选项，改为由检索结果行数据动态汇总层级选项（levelOptions：一级 tag1 列表、tag1→tag2 映射、tag2→tag3 映射）；每行对象按 tag1/tag2/tag3 归一化为 level1/level2/level3 并 trim，缺失值保持空字符串，因此仅有 tag1 时一级下拉选中 tag1 值，二级/三级下拉无值；二三级下拉选项按当前行上级值逐行匹配并兜底包含当前值。eslint 通过。
+### 15:18:08
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 右侧的全选逻辑 调整为全选：开关，打开和关闭；这个主要用来修改一个值，左侧开始检索的时候，默认传的值是isAll是false；右侧的这个开关打开的时候，这个值就是true；用作检索时的参数；
+- 接收时间：2026-12-17 15:18:08
+- 处理状态：已完成
+- 执行说明：adviceCluster store 新增 isAll（默认 false）与 SET_IS_ALL mutation；AdviceClusterRight 将表格视图操作栏原「全选」按钮替换为「全选：」文字 + 自定义开关（打开/关闭，红灰切换），点击 toggleIsAll 修改 store.isAll；FilterConditions.onSearch 组装检索参数时加入布尔字段 isAll（取 store.isAll，默认 false），随 search2 请求提交并在分页复用的 lastClusterSearchParams 中保留。eslint 通过。
+
+## 2026-12-18
+### 15:33:53
+- 原始提示词：<ide_selection>The user selected the lines 10 to 10 from d:\CSC\RD\search_web\src\views\adviceSearch\components\TagSearchModal.vue: ad  This may or may not be related to the current task.</ide_selection> 数据列表，按照这个数据识别出来 tag1，tag2，tag3下拉选下项；根据tag1展开的对应关系来展示对应的数据；按照这个接口参数来渲染数据
+- 接收时间：2026-12-18 15:33:53
+- 处理状态：已完成
+- 执行说明：TagSearchModal normalizeRows 按 tagTaskSearch 返回的 tagList 展开行，level1/2/3 取 tag1/2/3；levelOptions 汇总一级选项及 tag1→tag2、(tag1,tag2)→tag3 映射，二三级下拉按行上级值取对应选项。eslint 通过。
+### 15:46:58
+- 原始提示词：点击查看详情的时候，需要回显这些对应的数据；填充到开始检索的表格数据中；该条数据对应选中的标签 和 类型；都能做到回显；
+- 接收时间：2026-12-18 15:46:58
+- 处理状态：已完成
+- 执行说明：查看改为调用 tagTaskDetail 取 data.list 回填右侧结果表格（后续按 16:56 任务调整为直接渲染到 ClusterResultTable）。
+### 15:57:19
+- 原始提示词：点击操作中的查看  是回显到搜索左右界面，右侧开始检索的表格中；替换表格数据，这些数据还能正常使用右侧按钮；
+- 接收时间：2026-12-18 15:57:19
+- 处理状态：已完成
+- 执行说明：最终方案：查看时直接 dispatch adviceCluster/showTagDetailResults，将详情 list 规范化为表格行替换右侧 tableData、分页与来源库，右侧按钮保持可用。
+### 16:23:39
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagSearchModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 表格中的列表 没有回显出来
+- 接收时间：2026-12-18 16:23:39
+- 处理状态：已完成
+- 执行说明：排查后简化详情 list 解析逻辑（extractDetailData，兼容 {data:{date,list}} 等结构），直接 dispatch 写入 store；无数据时提示。
+### 16:29:03
+- 原始提示词：这个是点击详情返回的数据；需要将这些渲染到右侧的表格中；
+- 接收时间：2026-12-18 16:29:03
+- 处理状态：已完成
+- 执行说明：按截图结构 {date, list:[...]} 取 data.list 渲染到右侧表格。
+### 16:38:23
+- 原始提示词：<ide_selection>The user selected the lines 135 to 135 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue: isAll   This may or may not be related to the current task.</ide_selection> 全选 isAll这个参数改为return_all_ids；
+- 接收时间：2026-12-18 16:38:23
+- 处理状态：已完成
+- 执行说明：FilterConditions 组装检索参数时 isAll 改为 return_all_ids，分页复用参数同步保留。
+### 16:43:18
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagSearchModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 查看一下 点击查看详情的时候，为什么没有渲染出来数据
+- 接收时间：2026-12-18 16:43:18
+- 处理状态：已完成
+- 执行说明：通过无头浏览器 CDP 端到端验证 查看→tagTaskDetail→store→ClusterResultTable 链路可正常渲染；简化解析并移除旧 quote 逻辑；需刷新页面/重新构建后生效。
+### 16:56:27
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\ClusterResultTable.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 处理错了；现在新的任务 去掉标签检索的假数据；将得到的数据按照如图所示的数据根式渠道list渲染到右侧的ClusterResultTable.vue表格中；
+- 接收时间：2026-12-18 16:56:27
+- 处理状态：已完成
+- 执行说明：TagSearchModal 已无 mock 数据；查看调用 tagTaskDetail 取 data.list（extractDetailData）并 dispatch adviceCluster/showTagDetailResults 替换右侧表格数据，ClusterResultTable 按标准列渲染；移除遗留 quote 事件；eslint 通过。
+### 17:19:49
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagSearchModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 为什么数据 标签接口 返回的是8条 渲染出来了13条，是不是还是有假数据呀；而且这个数据也没有数据的方式，展示在右侧的表格中；
+- 接收时间：2026-12-18 17:19:49
+- 处理状态：已完成
+- 执行说明：13 条源于此前 normalizeRows 按 tagList 展开；已改为一条接口记录渲染一行（8 条即 8 行），该行多个标签组合在 row.tagList 中于一级/二级/三级标签列各渲染多组下拉框，并用接口标签快照 tagOptionList 生成层级关联选项；查看详情仍取 tagTaskDetail 的 data.list 直接替换右侧 tableData，已用无头浏览器验证 8 条记录渲染 8 行、查看后右侧 ClusterResultTable 正常显示 list 行数据。eslint 通过。

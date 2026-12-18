@@ -119,6 +119,8 @@ export default {
      * 本字段只在检索返回后随结果一起更新，保证「结果列展示」与「来源库」始终一致。
      */
     resultDataBase: 'jianyi',
+    /** 右侧「全选」开关值：左侧开始检索时作为 return_all_ids 参数提交（默认 false） */
+    isAll: false,
     /** 最近一次聚类检索的请求参数（不含 page/page_size），分页切换时复用 */
     lastClusterSearchParams: null,
     /** 已加载过的结果行缓存（按 id），服务端分页时用于还原跨页勾选的行数据 */
@@ -244,6 +246,10 @@ export default {
     /** 记录最近一次聚类检索的请求条件（分页切换时复用，保证外部查询的 session/bh 不丢失） */
     SET_LAST_CLUSTER_SEARCH_PARAMS(state, params) {
       state.lastClusterSearchParams = params && typeof params === 'object' ? params : null
+    },
+    /** 右侧全选开关 */
+    SET_IS_ALL(state, value) {
+      state.isAll = !!value
     },
     /** 缓存已加载过的结果行，供跨页勾选时还原整行数据 */
     CACHE_CLUSTER_ROWS(state, rows) {
@@ -438,6 +444,59 @@ export default {
           commit('SET_TABLE_DATA', [])
           commit('SET_PAGINATION', { page, page_size: pageSize, total: 0 })
         })
+    },
+
+    /**
+     * 标签检索「查看」：将 task/tagTaskDetail 返回的 list 替换为右侧结果列表。
+     * 行结构与检索结果一致（id/title/representative/delegation/session/cbxx/data_base 等），
+     * 并清空上次检索条件，使右侧按钮（勾选、生成报告、输出列表、打入标签、分页等）均作用于本批数据。
+     * @param {Object} payload
+     * @param {Array} payload.list - 详情接口 data.list
+     * @param {Object} [payload.meta] - 详情顶层信息（date/taskId/userName 等）
+     */
+    showTagDetailResults({ state, commit }, { list, meta } = {}) {
+      const rawList = Array.isArray(list) ? list : []
+      const usedIds = {}
+      const rows = normalizeRows(rawList.map((item, index) => {
+        const row = item || {}
+        let id = row.id != null && row.id !== '' ? row.id : (row.adviceId || row.uniqueId || `_tag_${index + 1}`)
+        id = String(id)
+        if (usedIds[id]) id = `${id}_${index + 1}`
+        usedIds[id] = true
+        return {
+          ...row,
+          id,
+          title: row.title || '未命名',
+          representative: row.representative || '-',
+          delegation: row.delegation || '-',
+          session: row.session || '-',
+          data_base: row.data_base || ''
+        }
+      }))
+
+      commit('SET_VIEW_MODE', VIEW_MODE.table)
+      commit('CLEAR_CITATION')
+      commit('RESET_RESULTS')
+      commit('SET_HAS_SEARCHED', true)
+      // 详情数据为一次性完整列表，翻页不再回查检索接口（避免覆盖当前表格）
+      commit('SET_LAST_CLUSTER_SEARCH_PARAMS', null)
+      commit('CACHE_CLUSTER_ROWS', rows)
+      commit('SET_TABLE_DATA', rows)
+      commit('SET_PAGINATION', {
+        page: 1,
+        page_size: (state.pagination && state.pagination.page_size) || DEFAULT_PAGE_SIZE,
+        total: rows.length
+      })
+      const dataBases = []
+      rows.forEach(row => {
+        const db = row && row.data_base
+        if (db && !dataBases.includes(db)) dataBases.push(db)
+      })
+      const fallbackBase = (meta && meta.data_base) || 'jianyi'
+      commit(
+        'SET_RESULT_DATA_BASE',
+        dataBases.length ? (dataBases.length === 1 ? dataBases[0] : dataBases) : fallbackBase
+      )
     },
 
     /**

@@ -4,15 +4,24 @@
       <div ref="optionalBox" :class="['optional-conditions', { stuck: optionalStuck }]">
         <div class="section-title">
           <span>选定分析的范围</span>
-          <!-- 原系统搜索查询：仅来源库选中建议库时展示在右上角 -->
-          <button
-            v-if="selectedCategory === 'jianyi'"
-            type="button"
-            class="btn btn-outline btn-sm"
-            @click="$emit('advise-search')"
-          >
-            原系统搜索查询
-          </button>
+          <div v-if="selectedCategory === 'jianyi'" class="section-title-actions">
+            <!-- 标签：打开标签检索弹框（仅建议库） -->
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="tagModalVisible = true"
+            >
+              标签检索
+            </button>
+            <!-- 原系统搜索查询：仅来源库选中建议库时展示在右上角 -->
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="$emit('advise-search')"
+            >
+              原系统搜索查询
+            </button>
+          </div>
           <!-- <div v-if="showHeaderActions" class="section-actions">
             <button class="btn btn-sm" @click="onSearch">检索聚类</button>
             <button class="btn btn-outline btn-sm" @click="onReset">重置选择</button>
@@ -290,7 +299,7 @@
     <!-- <button style="float:right" class="btn btn-outline btn-sm" @click="tagModalVisible = true">标签检索</button> -->
 
     <!-- 标签检索弹框 -->
-    <TagSearchModal :visible="tagModalVisible" @close="tagModalVisible = false" @quote="onTagQuote" />
+    <TagSearchModal :visible="tagModalVisible" @close="tagModalVisible = false" />
     <mask-editor
       v-model="exactWordInput"
       :visible.sync="showEditor"
@@ -1107,10 +1116,13 @@ export default {
 
       // ===== 合并新增的十五五规划纲要字段 =====
       const outlineId = this.selectedJu || this.selectedJie || this.selectedZhang || this.selectedPian || ''
+      // 右侧「全选」开关：关闭（默认）为 false，打开为 true
+      const returnAllIds = !!(this.$store.state.adviceCluster && this.$store.state.adviceCluster.isAll)
       const params = {
         ...baseParams,
         page,
         page_size: pageSize,
+        return_all_ids: returnAllIds,
         important_file: {
           file: outlineId ? 'ceshi' : '',
           id: outlineId
@@ -1231,12 +1243,6 @@ export default {
     handleCancel(val) {
       console.log('取消，内容已回滚为：', val)
     },
-    // 标签检索弹框：引用某条标签 → 写入精准检索词（watch 会自动同步给父组件）
-    onTagQuote(row) {
-      if (!row || !row.tagName) return
-      this.exactWordInput = row.tagName
-    },
-
     // 承办单位：输入框文字被删空时清除选中值，像普通输入框一样可以删掉文字来清除
     onCbdwFilter(query) {
       if (query === '' && this.selectedCbdw) {
@@ -1263,6 +1269,13 @@ export default {
   z-index: 3;
   background: var(--bg-color);
   overflow: visible;
+}
+
+/* 标题栏右侧按钮组 */
+.section-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .optional-controls {

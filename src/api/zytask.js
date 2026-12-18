@@ -99,3 +99,24 @@ export const searchDbInformation = (data) =>
  */
 export const getDocumentDetail = (data) =>
   httpPost({ url: API.task.documentDetail, data, loading: true })
+
+/**
+ * 保存标签任务
+ * @param {Object} data { userName, treeData, list }
+ */
+export const tagTaskSave = (data) =>
+  httpPost({ url: API.task.tagTaskSave, data, loading: true })
+
+/**
+ * 标签检索
+ * @param {Object} data { tagAll, date, username, tag1, tag2, tag3 }
+ */
+export const tagTaskSearch = (data) =>
+  httpPost({ url: API.task.tagTaskSearch, data, loading: true })
+
+/**
+ * 标签任务详情
+ * @param {Object} data { taskId }
+ */
+export const tagTaskDetail = (data) =>
+  httpPost({ url: API.task.tagTaskDetail, data, loading: true })

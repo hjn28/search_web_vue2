@@ -1,7 +1,13 @@
 module.exports = {
   presets: [
     '@vue/cli-plugin-babel/preset',
-    ['@babel/preset-env', { modules: false }]
+    ['@babel/preset-env', {
+      targets: {
+        firefox: '52'
+      },
+      useBuiltIns: 'usage',
+      corejs: 3
+    }]
   ],
   plugins: [
     ['import', {
