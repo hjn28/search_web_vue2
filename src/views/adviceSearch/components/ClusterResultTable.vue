@@ -4,7 +4,7 @@
       <table v-if="showStandardColumns" class="result-table">
         <thead>
           <tr>
-            <th class="col-check"><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" /></th>
+            <th class="col-check"><input type="checkbox" :checked="isAllChecked" @change="toggleCheckAll($event)" />本页</th>
             <th class="col-seq">序号</th>
             <th class="col-id">建议编号</th>
             <th class="col-rep">代表</th>
@@ -18,7 +18,7 @@
         <tbody>
           <tr v-for="(item, index) in pagedData" :key="item.id" :class="{ 'row-disabled': item.disabled }">
             <td class="col-check">
-              <input type="checkbox" :checked="selectedIds.includes(item.id)" :disabled="item.disabled"
+              <input type="checkbox" :checked="isRowChecked(item)" :disabled="item.disabled"
                 @change="toggleRow(item.id, $event)" />
             </td>
             <td class="col-seq">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
@@ -51,7 +51,7 @@
         <tbody>
           <tr v-for="(item, index) in pagedData" :key="item.id" :class="{ 'row-disabled': item.disabled }">
             <td class="col-check">
-              <input type="checkbox" :checked="selectedIds.includes(item.id)" :disabled="item.disabled"
+              <input type="checkbox" :checked="isRowChecked(item)" :disabled="item.disabled"
                 @change="toggleRow(item.id, $event)" />
             </td>
             <td class="col-seq">{{ (pagination.page - 1) * pagination.page_size + index + 1 }}</td>
@@ -94,10 +94,13 @@ export default {
     selectedIds: { type: Array, default: () => [] },
     taggingMap: { type: Object, default: () => ({}) },
     hasSearched: { type: Boolean, default: false },
+    /** 「全选」开关：开启时所有行默认选中，未勾选的行记录在 unselectedUniqueIds 中 */
+    isAll: { type: Boolean, default: false },
+    unselectedUniqueIds: { type: Array, default: () => [] },
     /** 是否为建议库来源：仅建议库有承办信息，其他来源库隐藏该列（表头与单元格一起隐藏） */
     showCbxx: { type: Boolean, default: true }
   },
-  emits: ['update:selected-ids', 'update:pagination', 'view-detail', 'open-bq'],
+  emits: ['update:selected-ids', 'update:unselected-unique-ids', 'update:pagination', 'view-detail', 'open-bq'],
   data() {
     return {
       suggestionSortOrder: 'asc'
@@ -113,9 +116,12 @@ export default {
       const dataBases = Array.isArray(this.dataBase) ? this.dataBase : [this.dataBase]
       return dataBases.includes('jianyi')
     },
+    unselectedKeySet() {
+      return new Set((Array.isArray(this.unselectedUniqueIds) ? this.unselectedUniqueIds : []).map(v => String(v)))
+    },
     isAllChecked() {
-      const enabled = this.pagedData.filter(item => !item.disabled).map(item => item.id).filter(Boolean)
-      return enabled.length > 0 && enabled.every(id => this.selectedIds.includes(id))
+      const enabled = this.pagedData.filter(item => !item.disabled)
+      return enabled.length > 0 && enabled.every(item => this.isRowChecked(item))
     },
     pagedData() {
       // 服务端分页：接口已按 page/page_size 返回当前页数据（行数小于 total），直接展示；
@@ -125,7 +131,32 @@ export default {
       return this.tableData.slice(start, start + this.pagination.page_size)
     }
   },
+  watch: {
+    tableData: {
+      immediate: true,
+      handler(val) {
+        // console.log('[标签查看] 8. ClusterResultTable 渲染表格数据，条数 =', (val || []).length,
+        //   'pagination =', this.pagination, 'dataBase =', this.dataBase,
+        //   'showStandardColumns =', this.showStandardColumns, '数据 =', val)
+      }
+    }
+  },
   methods: {
+    /** 行在「全选」模式下用于记录未选中的 key：优先 uniqueId，缺失时回退 id */
+    rowUniqueKey(row) {
+      if (!row) return ''
+      const uid = row.uniqueId
+      if (uid !== undefined && uid !== null && uid !== '') return String(uid)
+      return row.id !== undefined && row.id !== null ? String(row.id) : ''
+    },
+    isRowChecked(item) {
+      if (!item) return false
+      if (this.isAll) {
+        const key = this.rowUniqueKey(item)
+        return !key || !this.unselectedKeySet.has(key)
+      }
+      return this.selectedIds.includes(item.id)
+    },
     toggleRow(id, e) {
       // 当 id 为 undefined/null 时，selectedIds.includes(item.id) 会匹配所有行
       if (id == null) {
@@ -134,6 +165,20 @@ export default {
       }
       const row = this.tableData.find(item => item.id === id)
       if (row && row.disabled) return
+      if (this.isAll) {
+        // 全选模式：勾选 = 从「未选中」里移除；取消勾选 = 记录到「未选中」
+        const key = this.rowUniqueKey(row)
+        if (!key) return
+        const updated = [...(this.unselectedUniqueIds || [])].map(v => String(v))
+        if (e.target.checked) {
+          const idx = updated.indexOf(key)
+          if (idx > -1) updated.splice(idx, 1)
+        } else if (!updated.includes(key)) {
+          updated.push(key)
+        }
+        this.$emit('update:unselected-unique-ids', updated)
+        return
+      }
       const updated = [...this.selectedIds]
       if (e.target.checked) {
         if (!updated.includes(id)) updated.push(id)
@@ -144,8 +189,20 @@ export default {
       this.$emit('update:selected-ids', updated)
     },
     toggleCheckAll(e) {
+      const rows = this.pagedData.filter(item => !item.disabled)
+      if (this.isAll) {
+        const keys = rows.map(item => this.rowUniqueKey(item)).filter(Boolean)
+        let updated = [...(this.unselectedUniqueIds || [])].map(v => String(v))
+        if (e.target.checked) {
+          updated = updated.filter(key => !keys.includes(key))
+        } else {
+          updated = [...new Set([...updated, ...keys])]
+        }
+        this.$emit('update:unselected-unique-ids', updated)
+        return
+      }
       let updated = [...this.selectedIds]
-      const currentIds = this.pagedData.filter(item => !item.disabled).map(item => item.id).filter(Boolean)
+      const currentIds = rows.map(item => item.id).filter(Boolean)
       if (e.target.checked) {
         updated = [...new Set([...updated, ...currentIds])]
       } else {
@@ -178,11 +235,26 @@ export default {
       this.$emit('view-detail', item)
     },
     enableRow(row) {
-      if (row) row.disabled = false
+      if (!row) return
+      row.disabled = false
+      if (this.isAll) {
+        const key = this.rowUniqueKey(row)
+        const list = (this.unselectedUniqueIds || []).map(v => String(v))
+        if (key && list.includes(key)) {
+          this.$emit('update:unselected-unique-ids', list.filter(k => k !== key))
+        }
+      }
     },
     disableRow(row) {
       if (!row) return
       row.disabled = true
+      if (this.isAll) {
+        const key = this.rowUniqueKey(row)
+        if (key && !(this.unselectedUniqueIds || []).map(v => String(v)).includes(key)) {
+          this.$emit('update:unselected-unique-ids', [...(this.unselectedUniqueIds || []), key])
+        }
+        return
+      }
       if (row.id && this.selectedIds.includes(row.id)) {
         this.$emit('update:selected-ids', this.selectedIds.filter(v => v !== row.id))
       }

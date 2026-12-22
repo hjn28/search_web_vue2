@@ -13,7 +13,6 @@
           <span class="primary-card-kw-label">关键词：</span>
           <div class="primary-card-kw-list">
             <span v-for="(kw, ki) in item.keywords" :key="'kw-'+ki"
-              @click="$emit('expand-keyword-click', kw, item, index, ki)"
               :class="['kw-tag-native', expandSelection.highlightedPrimary.includes('primary:'+index+':'+ki) ? 'kw-selected-native' : '']">{{ kw }}</span>
           </div>
         </div>

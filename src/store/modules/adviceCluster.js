@@ -89,6 +89,28 @@ function pickTotal(res, fallback) {
 }
 
 /**
+ * 从标签详情顶层 meta 中提取标签任务的分类体系树（tagTaskSave 提交的 treeData）
+ * @param {Object} meta - 详情顶层信息
+ * @returns {Array} 分类体系树
+ */
+function pickTagDetailTree(meta) {
+  if (!meta || typeof meta !== 'object') return []
+  const keys = ['treeData', 'tree_data', 'treeList', 'tree']
+  for (const key of keys) {
+    let value = meta[key]
+    if (typeof value === 'string') {
+      try {
+        value = JSON.parse(value)
+      } catch (e) {
+        continue
+      }
+    }
+    if (Array.isArray(value) && value.length) return value
+  }
+  return []
+}
+
+/**
  * 为缺失 id 的行补齐唯一 id，避免 undefined id 造成勾选错乱
  * @param {Array} list - 原始列表
  * @returns {Array} 补充了 id、checked、disabled 的列表
@@ -119,12 +141,16 @@ export default {
      * 本字段只在检索返回后随结果一起更新，保证「结果列展示」与「来源库」始终一致。
      */
     resultDataBase: 'jianyi',
-    /** 右侧「全选」开关值：左侧开始检索时作为 return_all_ids 参数提交（默认 false） */
+    /** 右侧「全选」开关值：开启表示当前检索结果全部视为选中，仅影响「生成报告」的选中集合（默认 false） */
     isAll: false,
+    /** 「全选」开启时，用户分页手动取消选中的行 uniqueId 列表（生成报告时需从全量数据中筛除） */
+    unselectedUniqueIds: [],
     /** 最近一次聚类检索的请求参数（不含 page/page_size），分页切换时复用 */
     lastClusterSearchParams: null,
     /** 已加载过的结果行缓存（按 id），服务端分页时用于还原跨页勾选的行数据 */
     clusterRowCache: {},
+    /** 标签检索「查看」详情返回的分类体系树（打开标签弹框时用于渲染分类体系） */
+    tagDetailTreeData: [],
 
     /* ---- 右侧视图模式与详情内容 ---- */
     viewMode: VIEW_MODE.table,
@@ -240,16 +266,27 @@ export default {
       state.tableData = []
       state.pagination = createPagination()
       state.selectedIds = []
+      state.unselectedUniqueIds = []
       state.detail = { visible: false, html: '', matchType: '' }
       state.clusterRowCache = {}
+      state.tagDetailTreeData = []
+    },
+    /** 记录标签详情返回的分类体系树（无数据时清空，避免残留上一次的树） */
+    SET_TAG_DETAIL_TREE_DATA(state, tree) {
+      state.tagDetailTreeData = Array.isArray(tree) ? tree : []
+    },
+    /** 记录「全选」模式下用户取消选中的行 uniqueId 列表 */
+    SET_UNSELECTED_UNIQUE_IDS(state, ids) {
+      state.unselectedUniqueIds = Array.isArray(ids) ? ids : []
     },
     /** 记录最近一次聚类检索的请求条件（分页切换时复用，保证外部查询的 session/bh 不丢失） */
     SET_LAST_CLUSTER_SEARCH_PARAMS(state, params) {
       state.lastClusterSearchParams = params && typeof params === 'object' ? params : null
     },
-    /** 右侧全选开关 */
+    /** 右侧全选开关：切换时重置「未选中」记录，重新回到全部选中语义 */
     SET_IS_ALL(state, value) {
       state.isAll = !!value
+      state.unselectedUniqueIds = []
     },
     /** 缓存已加载过的结果行，供跨页勾选时还原整行数据 */
     CACHE_CLUSTER_ROWS(state, rows) {
@@ -450,12 +487,18 @@ export default {
      * 标签检索「查看」：将 task/tagTaskDetail 返回的 list 替换为右侧结果列表。
      * 行结构与检索结果一致（id/title/representative/delegation/session/cbxx/data_base 等），
      * 并清空上次检索条件，使右侧按钮（勾选、生成报告、输出列表、打入标签、分页等）均作用于本批数据。
+     * 详情顶层 taskId 会补写到每一行，供后续修改标签保存（tagTaskSave）时携带。
      * @param {Object} payload
      * @param {Array} payload.list - 详情接口 data.list
      * @param {Object} [payload.meta] - 详情顶层信息（date/taskId/userName 等）
+     * @param {string} [payload.taskId] - 当前查看行的 taskId
      */
-    showTagDetailResults({ state, commit }, { list, meta } = {}) {
+    showTagDetailResults({ state, commit }, { list, meta, taskId } = {}) {
+      console.log('[标签查看] 4. store 收到 showTagDetailResults，原始 list =', list, 'meta =', meta, 'taskId =', taskId)
       const rawList = Array.isArray(list) ? list : []
+      const detailTaskId = taskId !== undefined && taskId !== null && taskId !== ''
+        ? taskId
+        : (meta && meta.taskId !== undefined && meta.taskId !== null ? meta.taskId : '')
       const usedIds = {}
       const rows = normalizeRows(rawList.map((item, index) => {
         const row = item || {}
@@ -466,6 +509,10 @@ export default {
         return {
           ...row,
           id,
+          // 详情 list 项本身不带 taskId，缺少时用详情顶层的 taskId 补齐
+          taskId: row.taskId !== undefined && row.taskId !== null && row.taskId !== ''
+            ? row.taskId
+            : detailTaskId,
           title: row.title || '未命名',
           representative: row.representative || '-',
           delegation: row.delegation || '-',
@@ -473,10 +520,25 @@ export default {
           data_base: row.data_base || ''
         }
       }))
+      console.log('[标签查看] 5. 整合后的表格行 rows（即将写入 tableData）=', rows)
+
+      // 详情顶层可能带回标签任务保存时的分类体系树，优先用于标签弹框「分类体系」渲染
+      let detailTree = pickTagDetailTree(meta)
+      if (!detailTree.length) {
+        for (let i = 0; i < rawList.length; i++) {
+          const tree = pickTagDetailTree(rawList[i])
+          if (tree.length) {
+            detailTree = tree
+            break
+          }
+        }
+      }
+      console.log('[标签查看] 5.1 详情返回的分类体系树 treeData =', detailTree)
 
       commit('SET_VIEW_MODE', VIEW_MODE.table)
       commit('CLEAR_CITATION')
       commit('RESET_RESULTS')
+      commit('SET_TAG_DETAIL_TREE_DATA', detailTree)
       commit('SET_HAS_SEARCHED', true)
       // 详情数据为一次性完整列表，翻页不再回查检索接口（避免覆盖当前表格）
       commit('SET_LAST_CLUSTER_SEARCH_PARAMS', null)
@@ -497,6 +559,39 @@ export default {
         'SET_RESULT_DATA_BASE',
         dataBases.length ? (dataBases.length === 1 ? dataBases[0] : dataBases) : fallbackBase
       )
+      console.log('[标签查看] 6. 已写入 store：tableData 条数 =', rows.length,
+        'pagination =', { page: 1, page_size: (state.pagination && state.pagination.page_size) || DEFAULT_PAGE_SIZE, total: rows.length },
+        'resultDataBase =', dataBases.length ? (dataBases.length === 1 ? dataBases[0] : dataBases) : fallbackBase)
+    },
+
+    /**
+     * 获取当前检索条件下的全量结果（不分页）：用于「全选」开关开启时，
+     * 生成报告前拉取全量数据，再按未选中的 uniqueId 筛除得到最终选中的记录。
+     * 无最近检索条件（例如标签检索「查看」数据）时直接返回当前 tableData。
+     * @returns {Promise<Array>} 全量结果行
+     */
+    async fetchAllClusterResults({ state }) {
+      const baseParams = state.lastClusterSearchParams
+      if (!baseParams) return Array.isArray(state.tableData) ? state.tableData.slice() : []
+      const pageSize = 400
+      const allRows = []
+      let total = 0
+      let page = 1
+      for (let i = 0; i < 500; i++) {
+        const res = await searchZFSearch2({
+          ...baseParams,
+          return_all_ids: false,
+          page,
+          page_size: pageSize
+        })
+        const rows = normalizeRows(pickList(res))
+        total = pickTotal(res, total || rows.length)
+        allRows.push(...rows)
+        if (!rows.length || rows.length < pageSize) break
+        if (total > 0 && allRows.length >= total) break
+        page += 1
+      }
+      return allRows
     },
 
     /**

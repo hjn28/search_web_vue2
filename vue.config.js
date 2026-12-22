@@ -5,7 +5,7 @@ module.exports = {
   outputDir: 'search_web',
   runtimeCompiler: true,
   publicPath: './',
-  transpileDependencies: [/node_modules/], // 强制转译所有依赖
+  // transpileDependencies: [/node_modules[\\/](?!core-js[\\/])/],
   css: {
     loaderOptions: {
       postcss: {

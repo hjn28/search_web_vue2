@@ -32,7 +32,9 @@ const API = {
     deptInfo: 'rest/2020/proposal/owner/myProposalPc/getDeptInfo',
     session: 'rest/2020/jc/getjc',
     keyProposal: 'rest/2020/proposal/keyproposaltopic/get/keyProposalSelect',
-    proposalCategory: 'rest/2020/proposal/owner/proposalJyfxPC/getJyListZyfl'
+    proposalCategory: 'rest/2020/proposal/owner/proposalJyfxPC/getJyListZyfl',
+    proposalCategoryTree: 'rest/2020/proposal/owner/proposalJyfxPC/getListTree',
+    proposalJyfxByBm: 'rest/2020/proposal/owner/proposalJyfxPC/getJyfxByBm'
   },
 
   // ========== 检索 ==========

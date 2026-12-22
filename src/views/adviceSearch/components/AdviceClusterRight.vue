@@ -110,6 +110,9 @@
     <TagAssignModal
       :visible="tagAssignVisible"
       :tree-data="tagTreeData"
+      :initial-tag="tagTargetInitial"
+      :session="tagTargetSession"
+      :jy-bh="tagTargetJyBh"
       @close="tagAssignVisible = false"
       @save="onTagSave"
     />
@@ -139,7 +142,7 @@
               <span class="switch-text">{{ isAll ? '打开' : '关闭' }}</span>
             </button>
           </div>
-          <button class="btn btn-outline btn-sm" :disabled="!selectedIds.length" @click="openGenerateReportModal()">生成报告</button>
+          <button class="btn btn-outline btn-sm" :disabled="!isAll && !selectedIds.length" @click="openGenerateReportModal()">生成报告</button>
           <!-- 字体设置为楷体 -->
           <div style="font-family: 'KaiTi', 'STKaiti', '楷体', serif !important;font-size: 12px;margin-right:10px;">
             <div style="color: red; float:left; height:28px;font-family: inherit;">#</div>
@@ -204,7 +207,10 @@
           :selected-ids="selectedIds"
           :has-searched="hasSearched"
           :show-cbxx="showCbxx"
+          :is-all="isAll"
+          :unselected-unique-ids="unselectedUniqueIds"
           @update:selected-ids="onUpdateSelectedIds"
+          @update:unselected-unique-ids="onUpdateUnselectedUniqueIds"
           @update:pagination="onUpdatePagination"
           @view-detail="onViewDetail"
           @open-bq="openTagSearch"
@@ -396,7 +402,7 @@ export default {
       tagAssignVisible: false,
       /** 行「标签」按钮对应的当前行数据 */
       tagTargetRow: null,
-      /** 已保存的标签数据（行 id → { rowId, adviceId, type, tag1, tag2, tag3, date }） */
+      /** 已保存的标签数据（行 id → { rowId, taskId, adviceId, type, tag1, tag2, tag3, date }） */
       tagSaveMap: {},
       /** 分类体系树数据（随标签保存记录，供打入标签接口提交） */
       tagCategoryTree: [],
@@ -422,6 +428,7 @@ export default {
       'isAll',
       'pagination',
       'selectedIds',
+      'unselectedUniqueIds',
       'hasSearched',
       'viewMode',
       'detail',
@@ -464,6 +471,31 @@ export default {
      */
     tagTreeData() {
       const storeState = this.$store.state
+      // 分类体系树节点 id 统一按路径加前缀，避免与关键词节点/其他节点冲突
+      const normalizeNodes = (nodes, prefix) => {
+        return (Array.isArray(nodes) ? nodes : [])
+          .map((node, index) => {
+            const rawName = node && node.name !== undefined && node.name !== null ? node.name : (node && node.label)
+            const name = String(rawName === undefined || rawName === null ? '' : rawName).trim()
+            if (!name) return null
+            const id = `${prefix}-${index + 1}`
+            return {
+              id,
+              name,
+              children: normalizeNodes(node && node.children, id)
+            }
+          })
+          .filter(Boolean)
+      }
+
+      // 标签检索「查看」详情返回了分类体系树时，直接使用该树渲染分类体系 tab
+      const detailTreeData = storeState.adviceCluster && Array.isArray(storeState.adviceCluster.tagDetailTreeData)
+        ? storeState.adviceCluster.tagDetailTreeData
+        : []
+      if (detailTreeData.length) {
+        return normalizeNodes(detailTreeData, 'dt')
+      }
+
       const wordTemplate = storeState.wordTemplate || {}
       const savedTemplate = storeState.template || {}
       let categoryTree = []
@@ -502,22 +534,6 @@ export default {
         keywordNodes.push({ id: `kw-${index + 1}`, name, children: [] })
       })
 
-      // 分类体系树节点 id 统一加前缀，避免与关键词节点冲突
-      const normalizeNodes = (nodes, prefix) => {
-        return (Array.isArray(nodes) ? nodes : [])
-          .map((node, index) => {
-            const name = String(node && node.name !== undefined && node.name !== null ? node.name : '').trim()
-            if (!name) return null
-            const id = `${prefix}-${index + 1}`
-            return {
-              id,
-              name,
-              children: normalizeNodes(node && node.children, id)
-            }
-          })
-          .filter(Boolean)
-      }
-
       return keywordNodes.concat(normalizeNodes(categoryTree, 'cls'))
     },
     dailyProposalDatePickerOptions() {
@@ -525,10 +541,44 @@ export default {
       return {
         disabledDate: date => !year || date.getFullYear() !== year
       }
+    },
+    /**
+     * 标签弹框回显数据：优先本次会话已保存的标签（tagSaveMap），
+     * 否则取当前行详情带回的 tag1/tag2/tag3（兼容 taglist 数组）。
+     */
+    tagTargetInitial() {
+      const row = this.tagTargetRow
+      if (!row) return null
+      const saved = this.tagSaveMap[row.id]
+      if (saved) return saved
+      const taglist = Array.isArray(row.taglist) ? row.taglist : []
+      return {
+        type: row.type,
+        tag1: row.tag1 || taglist[0] || '',
+        tag2: row.tag2 || taglist[1] || '',
+        tag3: row.tag3 || taglist[2] || ''
+      }
+    },
+    /** 当前行届次：打开标签弹框调用 getJyfxByBm 的 jcId（string） */
+    tagTargetSession() {
+      const row = this.tagTargetRow
+      if (!row || row.session === undefined || row.session === null) return ''
+      return String(row.session)
+    },
+    /** 当前行建议编号：打开标签弹框调用 getJyfxByBm 的 jyBh（integer） */
+    tagTargetJyBh() {
+      const row = this.tagTargetRow
+      if (!row || row.id === undefined || row.id === null || row.id === '') return ''
+      const num = Number(row.id)
+      return Number.isFinite(num) ? Math.trunc(num) : ''
     }
   },
   watch: {
-    viewMode() {
+    tableData(val) {
+      // console.log('[标签查看] 7. 右侧 AdviceClusterRight 收到 tableData 更新，条数 =', (val || []).length, '数据 =', val)
+    },
+    viewMode(val) {
+      // console.log('[标签查看] 7. 右侧 viewMode 变为 =', val)
       if (this.viewMode === VIEW_MODE.expand) this.restoreExpandScroll()
       else this.resetResultScroll()
     },
@@ -623,6 +673,10 @@ export default {
         return
       }
       this.$store.commit('adviceCluster/SET_SELECTED_IDS', ids)
+    },
+    /** 「全选」模式下用户分页取消/恢复勾选的行 uniqueId */
+    onUpdateUnselectedUniqueIds(ids) {
+      this.$store.commit('adviceCluster/SET_UNSELECTED_UNIQUE_IDS', ids)
     },
     onUpdatePagination(pagination) {
       const prev = this.pagination || {}
@@ -793,7 +847,7 @@ export default {
     },
 
     /* ==================== 行选择（全选/重置） ==================== */
-    /** 右侧「全选」开关切换，仅修改检索参数 return_all_ids 的值 */
+    /** 右侧「全选」开关：开启后所有结果视为选中，仅影响「生成报告」时的选中集合 */
     toggleIsAll() {
       this.$store.commit('adviceCluster/SET_IS_ALL', !this.isAll)
     },
@@ -810,6 +864,7 @@ export default {
     },
     resetTableSelection() {
       this.cancelSelectRows()
+      this.$store.commit('adviceCluster/SET_UNSELECTED_UNIQUE_IDS', [])
       this.backToTable()
     },
 
@@ -920,7 +975,7 @@ export default {
     },
 
     /* ==================== 生成报告弹窗提交（消费 store 载荷） ==================== */
-    handleTemplateGenerate(payload) {
+    async handleTemplateGenerate(payload) {
       this.$store.dispatch('adviceCluster/clearTemplateGenerate')
 
       const option = payload.selectedOption ? String(payload.selectedOption) : ''
@@ -936,7 +991,27 @@ export default {
         return
       }
 
-      const selected = this.selectedRows
+      let selected = this.selectedRows
+      if (this.isAll) {
+        // 全选开关开启：记录未选中的 uniqueId，读取全量检索数据筛除未选中，其余即全部选中
+        const allRows = await this.fetchAllRowsForReport()
+        if (!allRows) return
+        const unselectedKeys = new Set(
+          (this.unselectedUniqueIds || []).map(value => String(value))
+        )
+        const pickRowKey = row => {
+          if (!row) return ''
+          const uid = row.uniqueId
+          if (uid !== undefined && uid !== null && uid !== '') return String(uid)
+          return row.id !== undefined && row.id !== null ? String(row.id) : ''
+        }
+        selected = allRows.filter(row => {
+          const key = pickRowKey(row)
+          if (!key) return true
+          if (row.disabled) return false
+          return !unselectedKeys.has(key)
+        })
+      }
       if (!selected.length) {
         this.showAlert('请先勾选要生成汇总/报告的记录')
         return
@@ -951,6 +1026,16 @@ export default {
 
       if (summaryOptions.has(option)) this.submitSummaryGenerate(option, tree, selected, payload)
       else this.submitReportGenerate(option, payload, tree, selected)
+    },
+    /** 全选模式生成报告：调用搜索接口拉取当前检索条件下的全量数据 */
+    async fetchAllRowsForReport() {
+      try {
+        const rows = await this.$store.dispatch('adviceCluster/fetchAllClusterResults')
+        return Array.isArray(rows) ? rows : []
+      } catch (err) {
+        this.showAlert('获取全量检索数据失败，请稍后重试')
+        return null
+      }
     },
     /**
      * 按分类汇总原文内容（type '1'）：三个选项以 aiObj.zhaiyao_type 区分，
@@ -1074,7 +1159,7 @@ export default {
     },
     /**
      * 生成报告入参：按来源库归类勾选数据的 uniqueId，
-     * 格式为 [{ jianyi: [uniqueId, ...] }] / [{ yian: [...] }] / [{ yusuan: [...] }]。
+     * 格式为 [{ [database]: [uniqueId, ...] }]，key 取当前 database（来源库）的值。
      */
     collectSelectedUniqueIds(selected) {
       const ids = (Array.isArray(selected) ? selected : [])
@@ -1083,24 +1168,32 @@ export default {
       const dataBase = this.resolveReportDataBase(selected)
       return dataBase ? [{ [dataBase]: ids }] : []
     },
-    /** 解析报告入参使用的来源库 key：优先勾选行 data_base，其次当前结果集来源库，最后左侧来源库 */
+    /**
+     * 解析报告入参使用的来源库 key：优先取左侧选中的 database（与 aiObj.database 一致），
+     * 其次勾选行 data_base、当前结果集来源库、最近检索参数 data_base；不再写死默认库。
+     */
     resolveReportDataBase(selected) {
-      const supported = ['jianyi', 'yian', 'yusuan']
-      const pickSupported = value => {
+      const pick = value => {
         const list = Array.isArray(value) ? value : [value]
-        return list
-          .map(item => String(item || '').trim())
-          .find(item => supported.includes(item)) || ''
+        for (let i = 0; i < list.length; i++) {
+          const raw = list[i]
+          const val = raw === undefined || raw === null ? '' : String(raw).trim()
+          if (val) return val
+        }
+        return ''
       }
+      const fromDatabase = pick(this.taskAiParams && this.taskAiParams.database)
+      if (fromDatabase) return fromDatabase
       const rows = Array.isArray(selected) ? selected : []
       for (let i = 0; i < rows.length; i++) {
-        const matched = rows[i] ? pickSupported(rows[i].data_base) : ''
+        const matched = rows[i] ? pick(rows[i].data_base) : ''
         if (matched) return matched
       }
-      const fromResult = pickSupported(this.resultDataBase)
+      const fromResult = pick(this.resultDataBase)
       if (fromResult) return fromResult
-      const fromLeft = pickSupported(this.taskAiParams && this.taskAiParams.database)
-      return fromLeft || 'jianyi'
+      const clusterState = (this.$store && this.$store.state && this.$store.state.adviceCluster) || {}
+      const searchParams = clusterState.lastClusterSearchParams || {}
+      return pick(searchParams.data_base)
     },
     estimateTaskTime(recordCount, secondsPerRecord) {
       const totalSeconds = Math.max(0, recordCount * secondsPerRecord)
@@ -1538,6 +1631,7 @@ export default {
       const rowId = row.id
       const savedItem = {
         rowId,
+        taskId: row.taskId !== undefined && row.taskId !== null ? row.taskId : '',
         adviceId: row.uniqueId !== undefined && row.uniqueId !== null ? row.uniqueId : '',
         type: payload.type,
         tag1: payload.tag1 || '',
@@ -1546,6 +1640,11 @@ export default {
         date: this.formatTagDate()
       }
       this.tagSaveMap = { ...this.tagSaveMap, [rowId]: savedItem }
+      // 同步到当前行，后续再次打开标签弹框（tagSaveMap 清空后）也能回显最新标签
+      row.type = savedItem.type
+      row.tag1 = savedItem.tag1
+      row.tag2 = savedItem.tag2
+      row.tag3 = savedItem.tag3
       if (Array.isArray(payload.treeData)) {
         this.tagCategoryTree = payload.treeData
       }
@@ -1573,17 +1672,17 @@ export default {
     /** 点击「打入标签」：提交已保存的标签数据到 task/tagTaskSave */
     async submitTagTask() {
       if (!this.isSuggestionDatabase || this.tagSaving) return
-      const list = this.selectedIds
+      const savedItems = this.selectedIds
         .map(id => this.tagSaveMap[id])
         .filter(Boolean)
-        .map(item => ({
-          adviceId: item.adviceId,
-          type: item.type,
-          tag1: item.tag1,
-          tag2: item.tag2,
-          tag3: item.tag3,
-          date: item.date
-        }))
+      const list = savedItems.map(item => ({
+        adviceId: item.adviceId,
+        type: item.type,
+        tag1: item.tag1,
+        tag2: item.tag2,
+        tag3: item.tag3,
+        date: item.date
+      }))
       if (!list.length) {
         this.showAlert('请先对选中的数据通过操作列「标签」保存标签')
         return
@@ -1597,8 +1696,13 @@ export default {
       } catch (_) {
         return
       }
+      // taskId 与 list 同级：取选中行所带的任务 taskId（标签检索「查看」带入）
+      const taskId = savedItems
+        .map(item => item.taskId)
+        .find(value => value !== undefined && value !== null && value !== '') || ''
       const params = {
         userName: this.resolveUserName(),
+        taskId,
         treeData: this.tagCategoryTree || [],
         list
       }
@@ -1606,7 +1710,7 @@ export default {
       try {
         const res = await tagTaskSave(params)
         if (res && res.code === apiCode.ok) {
-          this.$message && this.$message({ message: (res && (res.data || res.message)) || '标签保存成功', type: 'success' })
+          this.$message && this.$message({ message: (res && (res.data)) || '打入标签成功', type: 'success' })
           this.tagSaveMap = {}
         } else {
           this.$message && this.$message({ message: (res && (res.message || res.msg)) || '标签保存失败', type: 'error' })

@@ -27,6 +27,9 @@
         </button>
       </div>
 
+      <!-- 已有标签回显（再次打开标签弹框时展示当前行的 tag1/tag2/tag3） -->
+      <div v-if="existingTagText" class="tag-assign-current">当前标签：{{ existingTagText }}</div>
+
       <!-- 内容区 -->
       <div class="tag-assign-body">
         <!-- 自定义 -->
@@ -58,39 +61,20 @@
           <div v-else class="tag-assign-empty">暂无分类体系数据</div>
         </div>
 
-        <!-- 建议分类（仅展示） -->
+        <!-- 建议分类（仅展示，两级树：一级 / 二级，默认展开） -->
         <div v-show="activeTab === 'proposal'" class="tag-assign-proposal">
           <div v-if="proposalLoading" class="tag-assign-empty">正在加载中...</div>
-          <div v-else-if="!proposalCategoryMenu.length" class="tag-assign-empty">暂无建议分类数据</div>
-          <div v-else class="tag-assign-category-menu">
-            <div class="tag-assign-category-col tag-assign-category-col--main">
-              <div
-                v-for="item in proposalCategoryMenu"
-                :key="item.value"
-                class="tag-assign-category-item"
-                :class="{ active: activeCategoryCode === item.value }"
-                @click="activeCategoryCode = item.value"
-              >
-                {{ item.label }}
-              </div>
-            </div>
-            <div class="tag-assign-category-col tag-assign-category-col--sub">
-              <div
-                v-for="child in currentCategoryChildren"
-                :key="child.value"
-                class="tag-assign-category-sub-item"
-              >
-                <div class="tag-assign-category-sub-title">{{ child.label }}</div>
-                <div v-if="child.children && child.children.length" class="tag-assign-category-leaf-list">
-                  <span
-                    v-for="leaf in child.children"
-                    :key="leaf.value"
-                    class="tag-assign-category-leaf"
-                  >{{ leaf.label }}</span>
-                </div>
-              </div>
-              <div v-if="!currentCategoryChildren.length" class="tag-assign-empty">暂无下级分类</div>
-            </div>
+          <div v-else-if="!proposalCategoryTree.length" class="tag-assign-empty">暂无建议分类数据</div>
+          <div v-else class="tag-assign-tree-wrap">
+            <el-tree
+              class="tag-assign-tree tag-assign-proposal-tree"
+              :data="proposalCategoryTree"
+              :props="proposalTreeProps"
+              node-key="id"
+              highlight-current
+              default-expand-all
+              :expand-on-click-node="false"
+            />
           </div>
         </div>
       </div>
@@ -112,14 +96,20 @@
 </template>
 
 <script>
-import { getProposalCategoryList } from '../../../api/zhaiyao'
+import { getProposalCategoryTree, getJyfxByBm } from '../../../api/zhaiyao'
 
 export default {
   name: 'TagAssignModal',
   props: {
     visible: { type: Boolean, default: false },
     /** 分类体系树（关键词 + 分类体系数据拼接） */
-    treeData: { type: Array, default: () => [] }
+    treeData: { type: Array, default: () => [] },
+    /** 当前行已有标签（{ type, tag1, tag2, tag3 }），打开弹框时回显 */
+    initialTag: { type: Object, default: null },
+    /** 当前行届次（getJyfxByBm 的 jcId，字符串） */
+    session: { type: [String, Number], default: '' },
+    /** 当前行建议编号（getJyfxByBm 的 jyBh，integer） */
+    jyBh: { type: [String, Number], default: '' }
   },
   emits: ['close', 'save'],
   data() {
@@ -136,27 +126,20 @@ export default {
       treeSelectionPath: [],
       proposalLoading: false,
       proposalCategoryTree: [],
-      activeCategoryCode: ''
+      proposalTreeProps: { children: 'children', label: 'name' }
     }
   },
   computed: {
-    proposalCategoryMenu() {
-      return (this.proposalCategoryTree || []).map(node => ({
-        value: node.value,
-        label: node.label,
-        children: (node.children || []).map(child => ({
-          value: child.value,
-          label: child.label,
-          children: (child.children || []).map(leaf => ({
-            value: leaf.value,
-            label: leaf.label
-          }))
-        }))
-      }))
-    },
-    currentCategoryChildren() {
-      const current = this.proposalCategoryMenu.find(item => item.value === this.activeCategoryCode)
-      return current ? current.children : []
+    /** 当前行已有标签文本（tag1 / tag2 / tag3） */
+    existingTagText() {
+      const init = this.initialTag || {}
+      const parts = [init.tag1, init.tag2, init.tag3]
+        .map(value => (value === undefined || value === null ? '' : String(value).trim()))
+        .filter(Boolean)
+      if (!parts.length && Array.isArray(init.taglist)) {
+        return init.taglist.map(v => String(v || '').trim()).filter(Boolean).join(' / ')
+      }
+      return parts.join(' / ')
     }
   },
   watch: {
@@ -173,27 +156,90 @@ export default {
       this.activeTab = 'custom'
       this.customTag = ''
       this.treeSelectionPath = []
-      this.activeCategoryCode = ''
+      this.echoInitialTag()
+      this.fetchProposalCategories()
+      this.fetchJyfxByBm()
+    },
+    /** 每次打开标签弹框：GET getJyfxByBm，jcId=当前行 session(string)，jyBh=当前行 id(integer) */
+    fetchJyfxByBm() {
+      const jcId = this.session === undefined || this.session === null ? '' : String(this.session)
+      const jyBhNum = Number(this.jyBh)
+      const jyBh = this.jyBh !== '' && Number.isFinite(jyBhNum) ? Math.trunc(jyBhNum) : this.jyBh
+      const params = { jcId, jyBh }
+      console.log('[标签] getJyfxByBm 请求参数 =', params)
+      return getJyfxByBm(params)
+        .then(res => {
+          console.log('[标签] getJyfxByBm 返回数据 =', res)
+          return res
+        })
+        .catch(err => {
+          console.error('[标签] getJyfxByBm 请求失败：', err)
+        })
+    },
+    /** 再次打开时回显当前行标签：分类体系回显为树选中，自定义回显到输入框 */
+    echoInitialTag() {
+      const init = this.initialTag || {}
+      const toText = value => (value === undefined || value === null ? '' : String(value).trim())
+      const taglist = Array.isArray(init.taglist) ? init.taglist : []
+      const tag1 = toText(init.tag1) || toText(taglist[0])
+      const tag2 = toText(init.tag2) || toText(taglist[1])
+      const tag3 = toText(init.tag3) || toText(taglist[2])
+      const names = [tag1, tag2, tag3].filter(Boolean)
+      const type = init.type === undefined || init.type === null ? '' : String(init.type)
+      // 存在多级标签（tag2/tag3 有值）或分类体系保存（type=2）时，按分类体系树路径回显；
+      // 仅单级 tag1 时回显到自定义输入框
+      const useTree = names.length > 1 || type === '2'
+      if (!names.length) {
+        this.$nextTick(() => {
+          if (this.$refs.tagTree) this.$refs.tagTree.setCurrentKey(null)
+        })
+        return
+      }
+      if (useTree) {
+        this.activeTab = 'tree'
+        this.treeSelectionPath = names
+        const matched = this.findTreeNodeByPath(this.treeData, names)
+        this.$nextTick(() => {
+          if (this.$refs.tagTree) this.$refs.tagTree.setCurrentKey(matched ? matched.id : null)
+        })
+        return
+      }
+      this.activeTab = 'custom'
+      this.customTag = tag1 || names[0] || ''
       this.$nextTick(() => {
         if (this.$refs.tagTree) this.$refs.tagTree.setCurrentKey(null)
       })
-      this.fetchProposalCategories()
+    },
+    /** 按名称路径 [一级, 二级, 三级] 在分类体系树中查找节点 */
+    findTreeNodeByPath(nodes, names) {
+      const target = (Array.isArray(names) ? names : []).join('\u0000')
+      if (!target) return null
+      const walk = (list, prefix) => {
+        const current = Array.isArray(list) ? list : []
+        for (let i = 0; i < current.length; i++) {
+          const node = current[i]
+          if (!node) continue
+          const name = String(node.name || '').trim()
+          const path = name ? prefix.concat(name) : prefix
+          if (path.join('\u0000') === target) return node
+          const child = walk(node.children, path)
+          if (child) return child
+        }
+        return null
+      }
+      return walk(nodes, [])
     },
 
-    /* ==================== 建议分类：平台接口数据 ==================== */
+    /* ==================== 建议分类：平台接口数据（getListTree?type=1，两级树） ==================== */
     fetchProposalCategories() {
       this.proposalLoading = true
-      return getProposalCategoryList()
+      return getProposalCategoryTree()
         .then(res => {
           const rows = this.resolveProposalCategoryRows(res)
           this.proposalCategoryTree = rows.length ? this.buildProposalCategoryTree(rows) : []
-          this.activeCategoryCode = this.proposalCategoryTree.length
-            ? this.proposalCategoryTree[0].value
-            : ''
         })
         .catch(() => {
           this.proposalCategoryTree = []
-          this.activeCategoryCode = ''
         })
         .finally(() => {
           this.proposalLoading = false
@@ -214,43 +260,45 @@ export default {
       }
       return pick(res)
     },
+    /**
+     * 将 getListTree 返回的扁平列表构建为两级树：
+     * 根节点为 ttreeParentid 不在列表中的记录，子节点按 ttreeParentid = 父节点 ttreeId 挂载；
+     * 同级按 ttreeOrder 升序（无 order 时按原顺序）。
+     */
     buildProposalCategoryTree(rows) {
-      const nodes = new Map()
-      const entries = []
-
+      const items = []
       rows.forEach((row, index) => {
-        if (!row || row.ttreeCode === undefined || row.ttreeCode === null) return
-        const code = String(row.ttreeCode).trim()
-        const label = String(row.ttreeName || '').trim()
-        if (!code || !label) return
-
-        const node = {
-          value: code,
-          label,
-          children: [],
+        if (!row) return
+        const name = String(row.ttreeName || '').trim()
+        const id = row.ttreeId !== undefined && row.ttreeId !== null && row.ttreeId !== ''
+          ? String(row.ttreeId).trim()
+          : (row.pk !== undefined && row.pk !== null ? String(row.pk).trim() : '')
+        if (!id || !name) return
+        const parentId = row.ttreeParentid !== undefined && row.ttreeParentid !== null
+          ? String(row.ttreeParentid).trim()
+          : ''
+        items.push({
+          id,
+          name,
+          parentId,
           order: row.ttreeOrder === null || row.ttreeOrder === undefined || row.ttreeOrder === ''
             ? NaN
             : Number(row.ttreeOrder),
           index
-        }
-        nodes.set(code, node)
-        const path = String(row.tcodePath || '').split(',').map(part => part.trim()).filter(Boolean)
-        if (path[path.length - 1] !== code) path.push(code)
-        entries.push({ code, path })
+        })
       })
 
-      const roots = []
-      entries.forEach(({ code, path }) => {
-        const node = nodes.get(code)
-        if (!node) return
-        const codeIndex = path.lastIndexOf(code)
-        const parentCode = codeIndex > 0 ? path[codeIndex - 1] : ''
-        const parent = nodes.get(parentCode)
-        if (parent && parent !== node) {
-          parent.children.push(node)
-        } else {
-          roots.push(node)
-        }
+      const ids = new Set(items.map(item => item.id))
+      const rootItems = items.filter(item => !item.parentId || !ids.has(item.parentId))
+      const rootIds = new Set(rootItems.map(item => item.id))
+      const toNode = item => ({ id: item.id, name: item.name, children: [], order: item.order, index: item.index })
+      const rootNodes = rootItems.map(toNode)
+      const nodeMap = {}
+      rootNodes.forEach(node => { nodeMap[node.id] = node })
+      items.forEach(item => {
+        if (!item.parentId || !rootIds.has(item.parentId) || item.id === item.parentId) return
+        const parent = nodeMap[item.parentId]
+        if (parent) parent.children.push(toNode(item))
       })
 
       const sortNodes = list => {
@@ -264,12 +312,11 @@ export default {
         list.forEach(node => {
           delete node.order
           delete node.index
-          sortNodes(node.children)
+          if (node.children.length) sortNodes(node.children)
         })
         return list
       }
-
-      return sortNodes(roots)
+      return sortNodes(rootNodes)
     },
 
     /* ==================== 分类体系：树单选 ==================== */
@@ -419,6 +466,18 @@ export default {
   border-bottom-color: var(--primary-red, #c9190b);
 }
 
+/* 已有标签回显条 */
+.tag-assign-current {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  background: #fff7f6;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  font-size: 12px;
+  color: #666;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
 /* 内容区 */
 .tag-assign-body {
   flex: 1;
@@ -483,73 +542,10 @@ export default {
   font-size: 13px;
 }
 
-/* 建议分类：二级菜单 */
+/* 建议分类：两级树（一级 / 二级，默认展开） */
 .tag-assign-proposal {
   height: 100%;
   box-sizing: border-box;
-}
-.tag-assign-category-menu {
-  display: flex;
-  height: 100%;
-  border: 1px solid var(--border-color, #e5e7eb);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.tag-assign-category-col {
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-.tag-assign-category-col--main {
-  flex: 0 0 210px;
-  border-right: 1px solid var(--border-color, #e5e7eb);
-  background: #fafafa;
-}
-.tag-assign-category-col--sub {
-  flex: 1;
-  padding: 6px 0;
-}
-.tag-assign-category-item {
-  padding: 10px 14px;
-  font-size: 13px;
-  color: #444;
-  cursor: pointer;
-  border-left: 3px solid transparent;
-}
-.tag-assign-category-item:hover {
-  color: var(--primary-red, #c9190b);
-  background: #fff;
-}
-.tag-assign-category-item.active {
-  color: var(--primary-red, #c9190b);
-  background: #fff;
-  border-left-color: var(--primary-red, #c9190b);
-  font-weight: 600;
-}
-.tag-assign-category-sub-item {
-  padding: 8px 16px;
-  border-bottom: 1px dashed #eee;
-}
-.tag-assign-category-sub-item:last-child {
-  border-bottom: 0;
-}
-.tag-assign-category-sub-title {
-  font-size: 13px;
-  color: #333;
-  line-height: 1.5;
-}
-.tag-assign-category-leaf-list {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-.tag-assign-category-leaf {
-  margin: 2px 8px 2px 0;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: #f5f7fa;
-  color: #666;
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 /* 底部 */

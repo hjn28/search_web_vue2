@@ -413,6 +413,7 @@ export default {
       selectedProposalCategorySecond: '',
       selectedProposalCategoryThird: '',
       showEditor: false,
+      FileIdCurrent: '', // 当前选中的重要文件
       filterCblx: [
         { value: '主办', label: '主办' },
         { value: '独办', label: '独办' },
@@ -775,6 +776,7 @@ export default {
 
       request.then(res => {
         if (requestToken !== this.outlineRequestToken) return
+        this.FileIdCurrent = res?.data?.fileId || ''
         const parsed = this.parseOutlineTree(this.resolveTreeData(res))
         this.outlineTreeData = parsed
         if (parsed.length) {
@@ -1116,15 +1118,14 @@ export default {
 
       // ===== 合并新增的十五五规划纲要字段 =====
       const outlineId = this.selectedJu || this.selectedJie || this.selectedZhang || this.selectedPian || ''
-      // 右侧「全选」开关：关闭（默认）为 false，打开为 true
-      const returnAllIds = !!(this.$store.state.adviceCluster && this.$store.state.adviceCluster.isAll)
+      // 右侧「全选」开关不再影响检索参数：开始检索时 return_all_ids 固定传 false
       const params = {
         ...baseParams,
         page,
         page_size: pageSize,
-        return_all_ids: returnAllIds,
+        return_all_ids: false,
         important_file: {
-          file: outlineId ? 'ceshi' : '',
+          file: this.FileIdCurrent || '',
           id: outlineId
         }
       }

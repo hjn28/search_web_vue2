@@ -61,15 +61,13 @@
             <template slot-scope="{ row }">
               <div class="tag-cell-selects">
                 <el-select
-                  v-for="(tag, tagIndex) in row.tagList"
-                  :key="tagIndex"
-                  v-model="tag.level1"
+                  v-model="row.level1"
                   class="tag-row-select"
                   size="mini"
                   placeholder="请选择"
-                  @change="onRowLevel1Change(tag)"
+                  @change="onRowLevel1Change(row)"
                 >
-                  <el-option v-for="opt in levelOptions.level1" :key="opt" :label="opt" :value="opt"></el-option>
+                  <el-option v-for="opt in level1OptionsOf(row)" :key="opt" :label="opt" :value="opt"></el-option>
                 </el-select>
               </div>
             </template>
@@ -78,15 +76,13 @@
             <template slot-scope="{ row }">
               <div class="tag-cell-selects">
                 <el-select
-                  v-for="(tag, tagIndex) in row.tagList"
-                  :key="tagIndex"
-                  v-model="tag.level2"
+                  v-model="row.level2"
                   class="tag-row-select"
                   size="mini"
                   placeholder="请选择"
-                  @change="onRowLevel2Change(tag)"
+                  @change="onRowLevel2Change(row)"
                 >
-                  <el-option v-for="opt in level2OptionsOf(tag)" :key="opt" :label="opt" :value="opt"></el-option>
+                  <el-option v-for="opt in level2OptionsOf(row)" :key="opt" :label="opt" :value="opt"></el-option>
                 </el-select>
               </div>
             </template>
@@ -95,15 +91,13 @@
             <template slot-scope="{ row }">
               <div class="tag-cell-selects">
                 <el-select
-                  v-for="(tag, tagIndex) in row.tagList"
-                  :key="tagIndex"
-                  v-model="tag.level3"
+                  v-model="row.level3"
                   class="tag-row-select"
                   size="mini"
                   placeholder="请选择"
-                  @change="onRowLevel3Change(tag)"
+                  @change="onRowLevel3Change(row)"
                 >
-                  <el-option v-for="opt in level3OptionsOf(tag)" :key="opt" :label="opt" :value="opt"></el-option>
+                  <el-option v-for="opt in level3OptionsOf(row)" :key="opt" :label="opt" :value="opt"></el-option>
                 </el-select>
               </div>
             </template>
@@ -147,8 +141,6 @@ export default {
   data() {
     return {
       rows: [],
-      /** 接口返回的全部标签组合快照，用于生成下拉选项（避免编辑行内下拉时选项丢失） */
-      tagOptionList: [],
       loading: false,
       query: { allTag: '', date: '', operator: '', level1: '', level2: '', level3: '' },
       page: 1,
@@ -168,13 +160,43 @@ export default {
     pagedRows() {
       const start = (this.page - 1) * this.pageSize
       return this.rows.slice(start, start + this.pageSize)
+    }
+  },
+  methods: {
+    /* ====== 标签层级选项（每条记录仅使用自己的 tagList 生成，每列只有一个下拉框） ====== */
+    /** 一级标签选项：取当前记录 tagList 中去重后的 tag1 */
+    level1OptionsOf(row) {
+      const options = row && row.tagOptions && Array.isArray(row.tagOptions.level1)
+        ? [...row.tagOptions.level1]
+        : []
+      const current = String((row && row.level1) || '').trim()
+      if (current && !options.includes(current)) options.unshift(current)
+      return options
     },
-    /**
-     * 由检索结果汇总标签层级选项：
-     * 一级选项取所有 tag1；二级按 tag1 → tag2 的对应关系归类；
-     * 三级按 (tag1, tag2) → tag3 的对应关系归类。
-     */
-    levelOptions() {
+    // 当前行所选一级标签下的二级标签选项（对照当前记录的 tagList）
+    level2OptionsOf(row) {
+      const data = row || {}
+      const level1 = String(data.level1 || '').trim()
+      const map = data.tagOptions && data.tagOptions.level2Map ? data.tagOptions.level2Map : {}
+      const options = map[level1] ? [...map[level1]] : []
+      const current = String(data.level2 || '').trim()
+      if (current && !options.includes(current)) options.unshift(current)
+      return options
+    },
+    // 当前行所选 (一级, 二级) 标签下的三级标签选项（对照当前记录的 tagList）
+    level3OptionsOf(row) {
+      const data = row || {}
+      const level1 = String(data.level1 || '').trim()
+      const level2 = String(data.level2 || '').trim()
+      const key = `${level1}\u0000${level2}`
+      const map = data.tagOptions && data.tagOptions.level3Map ? data.tagOptions.level3Map : {}
+      const options = map[key] ? [...map[key]] : []
+      const current = String(data.level3 || '').trim()
+      if (current && !options.includes(current)) options.unshift(current)
+      return options
+    },
+    /** 由单条记录的 tagList 生成层级选项快照（tag1 → tag2 → tag3 对照关系） */
+    buildTagOptions(tagList) {
       const level1 = []
       const level2Map = {}
       const level3Map = {}
@@ -182,7 +204,7 @@ export default {
         const val = String(value || '').trim()
         if (val && !list.includes(val)) list.push(val)
       }
-      this.tagOptionList.forEach(tag => {
+      ;(Array.isArray(tagList) ? tagList : []).forEach(tag => {
         const l1 = tag && tag.level1 !== undefined && tag.level1 !== null ? String(tag.level1).trim() : ''
         const l2 = tag && tag.level2 !== undefined && tag.level2 !== null ? String(tag.level2).trim() : ''
         const l3 = tag && tag.level3 !== undefined && tag.level3 !== null ? String(tag.level3).trim() : ''
@@ -198,33 +220,6 @@ export default {
         }
       })
       return { level1, level2Map, level3Map }
-    }
-  },
-  methods: {
-    /* ====== 标签层级选项 ====== */
-    // 某一级标签下的二级标签选项（仅返回该行层级对应选项）
-    level2OptionsOf(row) {
-      const data = row || {}
-      const level1 = String(data.level1 || '').trim()
-      const options = this.levelOptions.level2Map[level1]
-        ? [...this.levelOptions.level2Map[level1]]
-        : []
-      const current = String(data.level2 || '').trim()
-      if (current && !options.includes(current)) options.unshift(current)
-      return options
-    },
-    // 某一级标签下的三级标签选项（仅返回该行层级对应选项）
-    level3OptionsOf(row) {
-      const data = row || {}
-      const level1 = String(data.level1 || '').trim()
-      const level2 = String(data.level2 || '').trim()
-      const key = `${level1}\u0000${level2}`
-      const options = this.levelOptions.level3Map[key]
-        ? [...this.levelOptions.level3Map[key]]
-        : []
-      const current = String(data.level3 || '').trim()
-      if (current && !options.includes(current)) options.unshift(current)
-      return options
     },
 
     /* ====== 表格内下拉变更：选中上一级后清空下一级，避免层级不匹配 ====== */
@@ -251,27 +246,23 @@ export default {
     /**
      * 接口单条记录渲染为表格一行（与接口返回条数一致）：
      * 记录形如 { date, tagList: [{ tag1, tag2, tag3 }, ...], taskId, userName }，
-     * 该记录的多个标签组合保存在 row.tagList 中，在标签列内逐个展示下拉框。
+     * 该记录的 tagList 只用于生成三级下拉选项（相互对照），每行每列只渲染一个下拉框，
+     * 默认选中 tagList 中第一条有值的标签组合。
      */
     normalizeRows(list) {
       const toText = value => (value === undefined || value === null ? '' : String(value).trim())
-      const optionTags = []
       const rows = (Array.isArray(list) ? list : []).map((item, index) => {
         const record = item || {}
         const rawTagList = Array.isArray(record.tagList) ? record.tagList : []
         const tagList = rawTagList.map(tag => {
           const t = tag || {}
-          const entry = {
+          return {
             level1: toText(t.tag1 !== undefined && t.tag1 !== null ? t.tag1 : t.level1),
             level2: toText(t.tag2 !== undefined && t.tag2 !== null ? t.tag2 : t.level2),
             level3: toText(t.tag3 !== undefined && t.tag3 !== null ? t.tag3 : t.level3)
           }
-          optionTags.push({ ...entry })
-          return entry
         })
-        if (!tagList.length) {
-          tagList.push({ level1: '', level2: '', level3: '' })
-        }
+        const selectedTag = tagList.find(tag => tag.level1 || tag.level2 || tag.level3) || { level1: '', level2: '', level3: '' }
         const operator = record.username !== undefined
           ? record.username
           : (record.userName !== undefined ? record.userName : (record.operator || ''))
@@ -284,12 +275,16 @@ export default {
           id: record.id !== undefined && record.id !== null ? record.id : (taskId || `tag_${index + 1}`),
           taskId,
           tagList,
+          // 每条记录的标签选项快照独立生成，仅来源于本记录 tagList
+          tagOptions: this.buildTagOptions(tagList),
+          level1: selectedTag.level1,
+          level2: selectedTag.level2,
+          level3: selectedTag.level3,
           tagName: record.tagName || record.tagAll || (tagList[0] && tagList[0].level1) || '',
           firstSaveTime,
           operator
         }
       })
-      this.tagOptionList = optionTags
       return rows
     },
     fetchData() {
@@ -316,7 +311,6 @@ export default {
         })
         .catch(err => {
           this.rows = []
-          this.tagOptionList = []
           this.$message && this.$message.error((err && err.message) || '标签检索失败')
         })
         .finally(() => {
@@ -366,6 +360,13 @@ export default {
           }
           return { list: value, meta: {} }
         }
+        // 兼容 list 以 JSON 字符串形式返回的情况
+        if (typeof value.list === 'string') {
+          try {
+            const parsedList = JSON.parse(value.list)
+            if (Array.isArray(parsedList)) return { list: parsedList, meta: value }
+          } catch (e) {}
+        }
         if (Array.isArray(value.list)) return { list: value.list, meta: value }
         // 兼容外层再包一层 data 的情况
         if (value.data !== undefined && value.data !== value) {
@@ -383,18 +384,38 @@ export default {
       const taskId = row.taskId !== undefined && row.taskId !== null ? row.taskId : ''
       try {
         const res = await tagTaskDetail({ taskId })
-        if (res && res.code !== undefined && res.code !== 0) {
-          throw new Error(res.message || res.msg || '获取标签详情失败')
+        console.log('[标签查看] 1. 点击查看，taskId =', taskId, '接口 tagTaskDetail 返回数据 =', res)
+        // 与检索接口一致的成功判定：code=0 / success=true / result=0（兼容数字与字符串）
+        const hasStatus = res && (
+          res.code !== undefined ||
+          res.success !== undefined ||
+          typeof res.result === 'number' ||
+          typeof res.result === 'string'
+        )
+        const isOk = res && (
+          res.code === 0 ||
+          res.code === '0' ||
+          res.success === true ||
+          res.result === 0 ||
+          res.result === '0'
+        )
+        if (hasStatus && !isOk) {
+          throw new Error((res && (res.message || res.msg)) || '获取标签详情失败')
         }
         const { list, meta } = this.extractDetailData(res)
+        console.log('[标签查看] 2. 解析出的详情 list =', list, 'meta =', meta)
         if (!list.length) {
+          console.warn('[标签查看] 解析后的 list 为空，无法渲染右侧表格')
           this.$message && this.$message.warning('该标签任务暂无数据')
           return
         }
         // 用详情 list 替换右侧结果表格数据
-        this.$store.dispatch('adviceCluster/showTagDetailResults', { list, meta, taskId })
+        const payload = { list, meta, taskId }
+        console.log('[标签查看] 3. dispatch adviceCluster/showTagDetailResults，载荷 =', payload)
+        this.$store.dispatch('adviceCluster/showTagDetailResults', payload)
         this.$emit('close')
       } catch (err) {
+        console.error('[标签查看] 获取标签详情失败：', err)
         this.$message && this.$message.error((err && err.message) || '获取标签详情失败')
       }
     }

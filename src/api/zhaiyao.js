@@ -85,6 +85,27 @@ export const getProposalCategoryList = () =>
   })
 
 /**
+ * 获取建议分类树（两级：一级 / 二级，type=1）
+ */
+export const getProposalCategoryTree = () =>
+  httpGet({
+    url: API.meta.proposalCategoryTree,
+    params: { type: 1, _r: getTimestamp() }
+  })
+
+/**
+ * 按部门获取建议分析（打开标签弹框时按当前行届次 + 建议编号查询）
+ * @param {Object} params
+ * @param {string} params.jcId 当前行 session（届次）
+ * @param {number} params.jyBh 当前行 id（建议编号，integer）
+ */
+export const getJyfxByBm = ({ jcId, jyBh } = {}) =>
+  httpGet({
+    url: API.meta.proposalJyfxByBm,
+    params: { jcId, jyBh, _r: getTimestamp() }
+  })
+
+/**
  * 获取届次信息
  */
 export const getjc = () =>
