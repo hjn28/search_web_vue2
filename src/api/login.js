@@ -48,9 +48,10 @@ export const uploadFlieToHtml = (data) =>
 /**
  * 上传资料库文件（form-data）
  * @param {FormData} data { userId, indexName, file, fileName }
+ * @param {Object} [options] 可选请求配置 { timeout, onUploadProgress, cancelToken, skipErrorHandling }
  */
-export const uploadTaskFile = (data) =>
-  httpPost({ url: API.file.uploadTask, data })
+export const uploadTaskFile = (data, options) =>
+  httpPost({ ...(options || {}), url: API.file.uploadTask, data })
 
 /**
  * 上传分类学习资料（form-data）

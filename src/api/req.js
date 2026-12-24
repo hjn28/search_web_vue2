@@ -169,16 +169,20 @@ axios.interceptors.response.use(
     // 关闭加载动画
     if (error && error.config && error.config.loading) endLoading()
 
-    // 调用方主动跳过错误处理时，直接透传
-    if (error && error.config && error.config.skipErrorHandling) {
+    // 调用方主动取消的请求（CancelToken）不是异常，直接透传，不弹全局错误提示
+    if (axios.isCancel(error)) {
+      error.__handledByInterceptor = true
       return Promise.reject(error)
     }
+
+    // 调用方主动跳过全局提示时，仍保留登录失效处理，仅不弹通用错误 toast
+    const skipErrorHandling = !!(error && error.config && error.config.skipErrorHandling)
 
     // 401 / 403 走鉴权处理，其他走通用错误提示
     const status = error && error.response && error.response.status
     if (status === 401 || status === 403) {
       solveAuthError()
-    } else {
+    } else if (!skipErrorHandling) {
       notifyError(getHttpErrorMessage(error))
     }
 
@@ -199,6 +203,10 @@ axios.interceptors.response.use(
  * @param {string} [options.responseType] 响应类型（blob / arraybuffer）
  * @param {boolean} [options.loading] 是否显示加载动画
  * @param {Object} [options.headers] 自定义请求头
+ * @param {number} [options.timeout] 单次请求超时时间（毫秒），覆盖全局默认值
+ * @param {Function} [options.onUploadProgress] 上传进度回调（浏览器事件对象）
+ * @param {Object} [options.cancelToken] axios CancelToken（0.21 不支持 AbortController signal）
+ * @param {boolean} [options.skipErrorHandling] 是否跳过拦截器全局错误 toast（仍保留登录失效处理）
  * @returns {Promise<any>} response.data
  */
 function request({
@@ -208,11 +216,19 @@ function request({
   data = {},
   responseType,
   loading,
-  headers
+  headers,
+  timeout,
+  onUploadProgress,
+  cancelToken,
+  skipErrorHandling
 } = {}) {
   const opts = { method, url, params, data, loading }
   if (responseType) opts.responseType = responseType
   if (headers && typeof headers === 'object') opts.headers = headers
+  if (timeout !== undefined) opts.timeout = timeout
+  if (typeof onUploadProgress === 'function') opts.onUploadProgress = onUploadProgress
+  if (cancelToken) opts.cancelToken = cancelToken
+  if (skipErrorHandling) opts.skipErrorHandling = true
   return axios(opts).then((res) => res.data)
 }
 
@@ -240,11 +256,32 @@ export function httpDelete({ url, params = {} }) {
 
 /**
  * HTTP POST 请求
- * @param {Object} opts { url, data, params, loading }
+ * @param {Object} opts { url, data, params, loading, responseType, timeout, onUploadProgress, cancelToken, skipErrorHandling }
  * @returns {Promise<any>}
  */
-export function httpPost({ url, data = {}, params = {}, responseType, loading }) {
-  return request({ method: 'post', url, params, data, responseType, loading })
+export function httpPost({
+  url,
+  data = {},
+  params = {},
+  responseType,
+  loading,
+  timeout,
+  onUploadProgress,
+  cancelToken,
+  skipErrorHandling
+}) {
+  return request({
+    method: 'post',
+    url,
+    params,
+    data,
+    responseType,
+    loading,
+    timeout,
+    onUploadProgress,
+    cancelToken,
+    skipErrorHandling
+  })
 }
 
 /**

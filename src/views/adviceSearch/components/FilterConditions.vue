@@ -168,6 +168,7 @@
                 class="optional-el-select"
                 placeholder="请选择重要文件"
                 filterable
+                clearable
                 popper-append-to-body
                 popper-class="outline-tree-select-dropdown"
                 :loading="vitalFileLoading || outlineTreeLoading"
@@ -757,6 +758,8 @@ export default {
       // 先占位令牌：快速切换文件时，上一个请求的响应会被丢弃
       const requestToken = ++this.outlineRequestToken
       this.outlineTreeLoading = false
+      // 切换/清除文件时先失效旧文件 id，避免请求返回前（或失败时）检索参数仍带旧文件
+      this.FileIdCurrent = ''
 
       if (!fileValue) {
         this.outlineTreeData = []
@@ -764,8 +767,10 @@ export default {
       }
 
       const cached = this.outlineTreeCache[fileValue]
-      if (Array.isArray(cached) && cached.length) {
-        this.outlineTreeData = cached
+      if (cached && Array.isArray(cached.tree) && cached.tree.length) {
+        // 缓存命中时树与 fileId 一并恢复，否则清除后重选同一文件会因跳过请求导致 fileId 为空
+        this.outlineTreeData = cached.tree
+        this.FileIdCurrent = cached.fileId || ''
         return
       }
 
@@ -776,12 +781,13 @@ export default {
 
       request.then(res => {
         if (requestToken !== this.outlineRequestToken) return
-        this.FileIdCurrent = res?.data?.fileId || ''
+        const fileId = res?.data?.fileId || ''
+        this.FileIdCurrent = fileId
         const parsed = this.parseOutlineTree(this.resolveTreeData(res))
         this.outlineTreeData = parsed
         if (parsed.length) {
           // 只缓存解析出数据的结果，避免「处理中」的文件把空树永久缓存
-          this.outlineTreeCache = { ...this.outlineTreeCache, [fileValue]: parsed }
+          this.outlineTreeCache = { ...this.outlineTreeCache, [fileValue]: { tree: parsed, fileId } }
         } else {
           this.notifyOutlineEmpty(fileValue)
         }
@@ -1179,7 +1185,8 @@ export default {
       this.selectedVitalFile = ''
       this.resetOutlineSelection()
       // this.loadOutlineTree(SWWGH_FILE_VALUE)
-      this.outlineTreeData = []
+      // 走 loadOutlineTree('') 统一清空树和 FileIdCurrent，并让在途请求失效
+      this.loadOutlineTree('')
       this.$emit('reset')
     },
 
@@ -1201,7 +1208,8 @@ export default {
         this.selectedVitalFile = ''
         this.resetOutlineSelection()
         // this.outlineTreeData = this.outlineTreeCache[SWWGH_FILE_VALUE] || []
-        this.outlineTreeData = []
+        // 走 loadOutlineTree('') 统一清空树和 FileIdCurrent，并让在途请求失效
+        this.loadOutlineTree('')
       } else {
         // 切回建议库时恢复默认的十五五规划纲要（命中缓存则不重复请求）
         // 十五五规划纲要选项暂注释，不再默认加载

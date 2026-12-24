@@ -65,8 +65,9 @@
         <div v-show="activeTab === 'proposal'" class="tag-assign-proposal">
           <div v-if="proposalLoading" class="tag-assign-empty">正在加载中...</div>
           <div v-else-if="!proposalCategoryTree.length" class="tag-assign-empty">暂无建议分类数据</div>
-          <div v-else class="tag-assign-tree-wrap">
+          <div v-else ref="proposalTreeWrap" class="tag-assign-tree-wrap">
             <el-tree
+              ref="proposalTree"
               class="tag-assign-tree tag-assign-proposal-tree"
               :data="proposalCategoryTree"
               :props="proposalTreeProps"
@@ -74,7 +75,15 @@
               highlight-current
               default-expand-all
               :expand-on-click-node="false"
-            />
+            >
+              <!-- 自定义节点内容：getJyfxByBm 返回的建议分析项在树中高亮 -->
+              <span
+                slot-scope="{ node, data }"
+                class="tag-assign-proposal-node"
+                :class="{ 'is-jyfx-match': matchedProposalIdSet.has(String(data.id)) }"
+                :data-node-id="data.id"
+              >{{ node.label }}</span>
+            </el-tree>
           </div>
         </div>
       </div>
@@ -97,6 +106,9 @@
 
 <script>
 import { getProposalCategoryTree, getJyfxByBm } from '../../../api/zhaiyao'
+
+/** 「建议分类」树为全局静态数据：整个页面会话只请求一次，之后打开弹框直接复用 */
+let proposalCategoryTreeCache = null
 
 export default {
   name: 'TagAssignModal',
@@ -126,7 +138,16 @@ export default {
       treeSelectionPath: [],
       proposalLoading: false,
       proposalCategoryTree: [],
-      proposalTreeProps: { children: 'children', label: 'name' }
+      proposalTreeProps: { children: 'children', label: 'name' },
+      /** getJyfxByBm 返回的建议分析项（用于在「建议分类」树中匹配高亮） */
+      jyfxRows: [],
+      /** 请求序号：避免连续打开不同行时旧响应覆盖当前行匹配结果 */
+      jyfxRequestId: 0,
+      /** 「建议分类」相关接口是否已触发加载（每次打开弹框重置，切换 tab 不重复请求） */
+      proposalTreeLoaded: false,
+      jyfxLoaded: false,
+      /** 分类树请求序号 */
+      proposalRequestId: 0
     }
   },
   computed: {
@@ -140,6 +161,71 @@ export default {
         return init.taglist.map(v => String(v || '').trim()).filter(Boolean).join(' / ')
       }
       return parts.join(' / ')
+    },
+    /**
+     * 将 getJyfxByBm 返回的建议分析项匹配到「建议分类」树节点：
+     * 优先按 flxxId = 树节点 id 精确匹配，其次按 jyfxCode + jyfxName，再按名称，
+     * 最终按唯一的 jyfxCode 兜底。targetId 取匹配到的层级最深节点，用于滚动定位。
+     */
+    matchedProposalInfo() {
+      const ids = []
+      let targetId = ''
+      let targetLevel = 0
+      const rows = Array.isArray(this.jyfxRows) ? this.jyfxRows : []
+      if (!rows.length || !this.proposalCategoryTree.length) return { ids, targetId }
+
+      const nodes = []
+      const collect = (list, level) => {
+        (Array.isArray(list) ? list : []).forEach(node => {
+          if (!node) return
+          nodes.push({ node, level })
+          collect(node.children, level + 1)
+        })
+      }
+      collect(this.proposalCategoryTree, 1)
+
+      const byId = new Map()
+      const byName = new Map()
+      const byCode = new Map()
+      nodes.forEach(({ node, level }) => {
+        const id = String(node.id === undefined || node.id === null ? '' : node.id).trim()
+        const name = String(node.name || '').trim()
+        const code = String(node.code === undefined || node.code === null ? '' : node.code).trim()
+        if (id) byId.set(id, { node, level })
+        if (name && !byName.has(name)) byName.set(name, { node, level })
+        if (code) {
+          if (!byCode.has(code)) byCode.set(code, [])
+          byCode.get(code).push({ node, level })
+        }
+      })
+
+      rows.forEach(row => {
+        if (!row) return
+        const flxxId = String(row.flxxId === undefined || row.flxxId === null ? '' : row.flxxId).trim()
+        const code = String(row.jyfxCode === undefined || row.jyfxCode === null ? '' : row.jyfxCode).trim()
+        const name = String(row.jyfxName || '').trim()
+        let matched = flxxId && byId.has(flxxId) ? byId.get(flxxId) : null
+        if (!matched && code && name) {
+          const candidates = byCode.get(code) || []
+          matched = candidates.find(item => String(item.node.name || '').trim() === name) || null
+        }
+        if (!matched && name && byName.has(name)) matched = byName.get(name)
+        if (!matched && code) {
+          const candidates = byCode.get(code) || []
+          if (candidates.length === 1) matched = candidates[0]
+        }
+        if (!matched) return
+        const matchedId = String(matched.node.id)
+        if (!ids.includes(matchedId)) ids.push(matchedId)
+        if (matched.level >= targetLevel) {
+          targetLevel = matched.level
+          targetId = matchedId
+        }
+      })
+      return { ids, targetId }
+    },
+    matchedProposalIdSet() {
+      return new Set(this.matchedProposalInfo.ids)
     }
   },
   watch: {
@@ -149,6 +235,16 @@ export default {
     customTag(val) {
       // 自定义与分类体系二者只能选一种保存：输入自定义内容时清空树选中
       if (val && String(val).trim()) this.clearTreeSelection()
+    },
+    activeTab(val) {
+      // 切换到「建议分类」时才加载树与建议分析数据；再次切回不重复请求，仅重新定位
+      if (val === 'proposal') this.ensureProposalTabLoaded()
+    },
+    proposalLoading(val) {
+      if (!val) this.scrollProposalToMatched()
+    },
+    matchedProposalInfo() {
+      this.scrollProposalToMatched()
     }
   },
   methods: {
@@ -156,25 +252,88 @@ export default {
       this.activeTab = 'custom'
       this.customTag = ''
       this.treeSelectionPath = []
+      this.jyfxRows = []
+      if (proposalCategoryTreeCache && proposalCategoryTreeCache.length) {
+        // 分类树已缓存：直接复用，不在重复请求
+        this.proposalCategoryTree = proposalCategoryTreeCache
+        this.proposalTreeLoaded = true
+      } else {
+        this.proposalCategoryTree = []
+        this.proposalTreeLoaded = false
+      }
+      this.jyfxLoaded = false
+      this.proposalLoading = false
+      // 使上一次尚未返回的建议分析请求失效（分类树为全局数据，可继续复用其响应）
+      this.jyfxRequestId += 1
       this.echoInitialTag()
-      this.fetchProposalCategories()
-      this.fetchJyfxByBm()
+      this.$nextTick(() => {
+        const wrap = this.$refs.proposalTreeWrap
+        if (wrap) wrap.scrollTop = 0
+      })
     },
-    /** 每次打开标签弹框：GET getJyfxByBm，jcId=当前行 session(string)，jyBh=当前行 id(integer) */
+    /** 首次进入「建议分类」tab 时再请求数据，之后切换 tab 不再重复请求 */
+    ensureProposalTabLoaded() {
+      if (!this.proposalTreeLoaded) {
+        if (proposalCategoryTreeCache && proposalCategoryTreeCache.length) {
+          this.proposalCategoryTree = proposalCategoryTreeCache
+          this.proposalTreeLoaded = true
+        } else {
+          this.proposalTreeLoaded = true
+          this.fetchProposalCategories()
+        }
+      }
+      if (!this.jyfxLoaded) {
+        this.jyfxLoaded = true
+        this.fetchJyfxByBm()
+      }
+      this.scrollProposalToMatched()
+    },
+    /** 打开标签弹框后切换到「建议分类」时调用：GET getJyfxByBm，jcId=当前行 session(string)，jyBh=当前行 id(integer) */
     fetchJyfxByBm() {
       const jcId = this.session === undefined || this.session === null ? '' : String(this.session)
       const jyBhNum = Number(this.jyBh)
       const jyBh = this.jyBh !== '' && Number.isFinite(jyBhNum) ? Math.trunc(jyBhNum) : this.jyBh
       const params = { jcId, jyBh }
+      const requestId = ++this.jyfxRequestId
       console.log('[标签] getJyfxByBm 请求参数 =', params)
       return getJyfxByBm(params)
         .then(res => {
           console.log('[标签] getJyfxByBm 返回数据 =', res)
+          if (requestId !== this.jyfxRequestId) return res
+          this.jyfxRows = this.resolveResponseRows(res)
           return res
         })
         .catch(err => {
+          if (requestId === this.jyfxRequestId) {
+            this.jyfxRows = []
+            // 失败时允许下次切换到该 tab 时重试
+            this.jyfxLoaded = false
+          }
           console.error('[标签] getJyfxByBm 请求失败：', err)
         })
+    },
+    /** 将「建议分类」树的滚动条定位到匹配到的节点（优先最深层级节点并居中显示） */
+    scrollProposalToMatched() {
+      this.$nextTick(() => {
+        if (this.activeTab !== 'proposal') return
+        const wrap = this.$refs.proposalTreeWrap
+        const targetId = this.matchedProposalInfo.targetId
+        if (!wrap || !targetId) return
+        const spans = wrap.querySelectorAll('.tag-assign-proposal-node[data-node-id]')
+        let target = null
+        for (let i = 0; i < spans.length; i++) {
+          if (String(spans[i].getAttribute('data-node-id')) === String(targetId)) {
+            target = spans[i]
+            break
+          }
+        }
+        if (!target) return
+        const wrapRect = wrap.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        const targetTop = targetRect.top - wrapRect.top + wrap.scrollTop
+        const nextScrollTop = targetTop - Math.max(0, (wrap.clientHeight - targetRect.height) / 2)
+        wrap.scrollTop = Math.max(0, nextScrollTop)
+      })
     },
     /** 再次打开时回显当前行标签：分类体系回显为树选中，自定义回显到输入框 */
     echoInitialTag() {
@@ -232,20 +391,28 @@ export default {
 
     /* ==================== 建议分类：平台接口数据（getListTree?type=1，两级树） ==================== */
     fetchProposalCategories() {
+      const requestId = ++this.proposalRequestId
       this.proposalLoading = true
       return getProposalCategoryTree()
         .then(res => {
-          const rows = this.resolveProposalCategoryRows(res)
-          this.proposalCategoryTree = rows.length ? this.buildProposalCategoryTree(rows) : []
+          if (requestId !== this.proposalRequestId) return
+          const rows = this.resolveResponseRows(res)
+          const tree = rows.length ? this.buildProposalCategoryTree(rows) : []
+          this.proposalCategoryTree = tree
+          if (tree.length) proposalCategoryTreeCache = tree
         })
         .catch(() => {
+          if (requestId !== this.proposalRequestId) return
           this.proposalCategoryTree = []
+          // 失败时允许下次切换到该 tab 时重试
+          this.proposalTreeLoaded = false
         })
         .finally(() => {
-          this.proposalLoading = false
+          if (requestId === this.proposalRequestId) this.proposalLoading = false
         })
     },
-    resolveProposalCategoryRows(res) {
+    /** 兼容接口返回 { data: [] } / 字符串 JSON / 直接数组 */
+    resolveResponseRows(res) {
       const pick = value => {
         if (Array.isArray(value)) return value
         if (typeof value === 'string') {
@@ -277,9 +444,13 @@ export default {
         const parentId = row.ttreeParentid !== undefined && row.ttreeParentid !== null
           ? String(row.ttreeParentid).trim()
           : ''
+        const code = row.ttreeCode === undefined || row.ttreeCode === null
+          ? ''
+          : String(row.ttreeCode).trim()
         items.push({
           id,
           name,
+          code,
           parentId,
           order: row.ttreeOrder === null || row.ttreeOrder === undefined || row.ttreeOrder === ''
             ? NaN
@@ -291,7 +462,7 @@ export default {
       const ids = new Set(items.map(item => item.id))
       const rootItems = items.filter(item => !item.parentId || !ids.has(item.parentId))
       const rootIds = new Set(rootItems.map(item => item.id))
-      const toNode = item => ({ id: item.id, name: item.name, children: [], order: item.order, index: item.index })
+      const toNode = item => ({ id: item.id, name: item.name, code: item.code, children: [], order: item.order, index: item.index })
       const rootNodes = rootItems.map(toNode)
       const nodeMap = {}
       rootNodes.forEach(node => { nodeMap[node.id] = node })
@@ -546,6 +717,24 @@ export default {
 .tag-assign-proposal {
   height: 100%;
   box-sizing: border-box;
+}
+
+/* 建议分类节点内容：占满行剩余宽度，使高亮背景铺满整行 */
+.tag-assign-proposal-node {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+/* getJyfxByBm 返回的建议分析项在树中高亮 */
+.tag-assign-proposal-node.is-jyfx-match {
+  background: #fde8e6;
+  color: var(--primary-red, #c9190b);
+  font-weight: 600;
 }
 
 /* 底部 */

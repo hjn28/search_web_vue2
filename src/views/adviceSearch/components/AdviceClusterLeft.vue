@@ -122,21 +122,97 @@
             <div class="optional-row warehouse-upload-row">
               <div class="optional-item">
                 <label class="optional-label scxxzl">文件库：</label>
-                <select v-model="activeLibraryId" class="optional-select warehouse-library-select">
+                <select
+                  v-model="activeLibraryId"
+                  class="optional-select warehouse-library-select"
+                  :disabled="warehouseUploading"
+                >
                   <option value="">请选择文件库</option>
                   <option v-for="lib in fileLibraries" :key="lib.id" :value="lib.value">{{ lib.label }}</option>
                 </select>
               </div>
               <div class="optional-item">
-                <button class="btn btn-outline btn-sm" @click="addFileLibrary">添加文件库</button>
                 <button
                   class="btn btn-outline btn-sm"
-                  :disabled="!activeLibrary"
+                  :disabled="warehouseUploading"
+                  @click="addFileLibrary"
+                >添加文件库</button>
+                <button
+                  class="btn btn-outline btn-sm"
+                  :disabled="!activeLibrary || warehouseUploading"
                   @click="pickWarehouseFiles"
                 >
-                  上传文件
+                  {{ warehouseUploading ? '上传中...' : '上传文件' }}
                 </button>
               </div>
+            </div>
+
+            <!-- 批量上传：点击上传按钮多选 / 拖拽多个文件加入待上传列表，再点击「开始上传」并发上传 -->
+            <div
+              class="warehouse-drop-zone"
+              :class="{
+                'warehouse-drop-zone--active': warehouseDragActive,
+                'warehouse-drop-zone--disabled': warehouseUploading
+              }"
+              @click="pickWarehouseFiles"
+              @dragenter.prevent="onWarehouseDragEnter"
+              @dragover.prevent="onWarehouseDragOver"
+              @dragleave.prevent="onWarehouseDragLeave"
+              @drop.prevent="onWarehouseDrop"
+            >
+              <span class="warehouse-drop-zone-text">
+                {{ warehouseDragActive ? '松开鼠标，批量选择这些文件' : '将多个文件拖拽到此处，或点击此处批量选择文件' }}
+              </span>
+            </div>
+
+            <div v-if="warehouseUploadTasks.length" class="warehouse-upload-panel">
+              <div class="warehouse-upload-summary">
+                <span class="warehouse-upload-summary-text">
+                  共 {{ warehouseUploadSummary.total }} 个：待上传 {{ warehouseUploadSummary.ready }}，成功 {{ warehouseUploadSummary.success }}，失败 {{ warehouseUploadSummary.failed }}<span v-if="warehouseUploadSummary.cancelled">，已取消 {{ warehouseUploadSummary.cancelled }}</span>
+                </span>
+                <span class="warehouse-upload-actions">
+                  <button
+                    v-if="warehouseUploadSummary.ready"
+                    type="button"
+                    class="btn btn-sm warehouse-upload-start"
+                    :disabled="warehouseUploading"
+                    @click="startWarehouseUploads"
+                  >开始上传（{{ warehouseUploadSummary.ready }}）</button>
+                  <button
+                    v-if="warehouseUploading"
+                    type="button"
+                    class="btn btn-outline btn-sm warehouse-upload-cancel"
+                    @click="cancelWarehouseUploads"
+                  >取消全部</button>
+                </span>
+              </div>
+              <ul class="warehouse-upload-list">
+                <li v-for="task in warehouseUploadTasks" :key="task.id" class="warehouse-upload-item">
+                  <div class="warehouse-upload-item-main">
+                    <span class="warehouse-upload-name" :title="task.displayName">{{ task.displayName }}</span>
+                    <span class="warehouse-upload-size">{{ task.sizeText }}</span>
+                    <span class="warehouse-upload-status" :class="'warehouse-upload-status--' + task.status">
+                      {{ warehouseTaskStatusText(task) }}
+                    </span>
+                    <button
+                      v-if="task.status === 'ready'"
+                      type="button"
+                      class="btn btn-outline btn-sm warehouse-upload-remove"
+                      @click="removeWarehouseTask(task)"
+                    >移除</button>
+                    <button
+                      v-if="task.status === 'failed' && task.retryAllowed"
+                      type="button"
+                      class="btn btn-outline btn-sm warehouse-upload-retry"
+                      @click="retryWarehouseTask(task)"
+                    >重试</button>
+                  </div>
+                  <div v-if="task.status === 'waiting' || task.status === 'uploading'" class="warehouse-upload-progress">
+                    <div class="warehouse-upload-progress-bar" :style="{ width: task.progress + '%' }"></div>
+                  </div>
+                  <div v-if="task.errorMessage" class="warehouse-upload-error">{{ task.errorMessage }}</div>
+                </li>
+              </ul>
             </div>
 
             <input
@@ -232,11 +308,13 @@
 /**
  * AdviceClusterLeft - 左侧面板（检索条件的输入与组织）
  */
+import axios from 'axios'
 import { searchZF, uploadTaskFile, uploadStudyFile, saveDatabase, getSourceList } from '../../../api/login'
 import { saveVitalFile, getVitalFile, updateVitalTask } from '../../../api/zytask'
 import { getUserId } from '../../../utils/session'
 import SearchHelper from '../../../utils/classes/SearchHelper'
 import TreeHelper from '../../../utils/classes/TreeHelper'
+import FileHelper from '../../../utils/classes/FileHelper'
 import CitationView from './CitationView.vue'
 import FilterConditions from './FilterConditions.vue'
 import MaskEditor from './MaskEditor.vue'
@@ -273,6 +351,22 @@ const BASE_CATEGORIES = [
   { label: '预算库', value: 'yusuan' }
 ]
 
+/** 分析材料入库区：批量上传配置（复用现有单文件接口，前端手写并发池逐文件调用） */
+const WAREHOUSE_UPLOAD_CONCURRENCY = 2 // 最大并发数
+const WAREHOUSE_UPLOAD_MAX_COUNT = 10 // 单批最多文件数
+const WAREHOUSE_UPLOAD_MAX_SIZE = 10 * 1024 * 1024 // 单文件最大 10MB（含）
+const WAREHOUSE_UPLOAD_ALLOWED_EXTENSIONS = ['doc', 'docx', 'pdf', 'txt', 'xls', 'xlsx', 'ppt', 'pptx']
+const WAREHOUSE_UPLOAD_AUTO_RETRY = 1 // 网络错误 / 5xx 自动重试次数
+const WAREHOUSE_UPLOAD_TIMEOUT = 5 * 60 * 1000 // 单文件上传超时 5 分钟
+const WAREHOUSE_UPLOAD_STATUS_TEXT = {
+  ready: '待上传',
+  waiting: '等待中',
+  uploading: '上传中',
+  success: '成功',
+  failed: '失败',
+  cancelled: '已取消'
+}
+
 /**
  * 将树结构拍平为带缩进层级的一维数组（只读展示用）
  */
@@ -307,6 +401,12 @@ export default {
       // [{ id, name, indexName, files: string[] }]
       fileLibraries: [],
       activeLibraryId: '',
+      /* ---- 分析材料入库区：批量上传任务（逐文件状态独立） ---- */
+      // [{ id, file, displayName, fileName, sizeText, libraryId, libraryIndexName, libraryName,
+      //    status, progress, errorMessage, retryAllowed, autoRetriesLeft }]
+      warehouseUploadTasks: [],
+      warehouseBatchActive: false,
+      warehouseDragActive: false,
 
       /* ---- 分类学习资料：上传成功后按钮区域展示文件名，接口返回内容随检索提交 ---- */
       studyFileName: '',
@@ -412,6 +512,24 @@ export default {
     /** 分类体系为空时不可上传分类学习资料 */
     canUploadStudy() {
       return !!this.studyWords
+    },
+
+    /** 分析材料入库区：是否仍有等待中 / 上传中的任务 */
+    warehouseUploading() {
+      return this.warehouseUploadTasks.some(
+        task => task.status === 'waiting' || task.status === 'uploading'
+      )
+    },
+    /** 分析材料入库区：批量上传任务结果汇总 */
+    warehouseUploadSummary() {
+      const summary = { total: this.warehouseUploadTasks.length, ready: 0, success: 0, failed: 0, cancelled: 0 }
+      this.warehouseUploadTasks.forEach(task => {
+        if (task.status === 'ready') summary.ready += 1
+        else if (task.status === 'success') summary.success += 1
+        else if (task.status === 'failed') summary.failed += 1
+        else if (task.status === 'cancelled') summary.cancelled += 1
+      })
+      return summary
     }
   },
   watch: {
@@ -442,6 +560,11 @@ export default {
       }
     }
   },
+  created() {
+    // 非响应式：保存每个上传任务的取消令牌源，避免 axios CancelToken 被 Vue 观测
+    this.warehouseCancelSources = {}
+    this.warehouseDestroyed = false
+  },
   mounted() {
     this.userId = getUserId()
     this.fetchSources()
@@ -451,6 +574,8 @@ export default {
   },
   beforeDestroy() {
     window.removeEventListener('message', this.onAdviseSearchMessage)
+    this.warehouseDestroyed = true
+    this.abortWarehouseRequests()
   },
   methods: {
     showAlert(message) {
@@ -827,16 +952,41 @@ export default {
         })
         .catch(() => {})
     },
-    /** 打开系统文件选择框（未选中文件库时不放行） */
+    /** 打开系统文件选择框（未选中文件库 / 上传中时不放行），强制多选 */
     pickWarehouseFiles() {
+      if (this.warehouseUploading) return
       if (!this.activeLibrary) {
         this.showAlert('请先选择或添加文件库')
         return
       }
       const input = this.$refs.warehouseFileInput
       if (!input) return
+      // 属性 + DOM 属性双重确保多选，兼容个别内嵌浏览器
+      input.multiple = true
+      input.setAttribute('multiple', 'multiple')
       input.value = ''
       input.click()
+    },
+    /** 拖拽多个文件到批量上传区域 */
+    onWarehouseDragEnter() {
+      if (this.warehouseUploading) return
+      this.warehouseDragActive = true
+    },
+    onWarehouseDragOver() {
+      if (this.warehouseUploading) return
+      this.warehouseDragActive = true
+    },
+    onWarehouseDragLeave(event) {
+      // 拖过子元素时会连续触发 leave，仅在真正离开区域时重置
+      if (event && event.currentTarget && event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) {
+        return
+      }
+      this.warehouseDragActive = false
+    },
+    onWarehouseDrop(event) {
+      this.warehouseDragActive = false
+      const files = event && event.dataTransfer && event.dataTransfer.files
+      if (files && files.length) this.uploadWarehouseFiles(files)
     },
     importantFileUpload() {
       this.importantModalVisible = true
@@ -995,8 +1145,8 @@ export default {
       if (event && event.target) event.target.value = ''
     },
     /**
-     * 逐个上传到「当前选中文件库」，接口成功后再加入该文件库的文件列表
-     * form-data 参数：userId、indexName（文件库索引）、file（文件流）、fileName（文件名称）
+     * 分析材料入库区：多选文件加入待上传列表（不立即上传，由「开始上传」统一触发并发上传）
+     * 已有待上传文件时继续追加；否则作为新一批任务。前置校验不通过的不进入待上传队列。
      */
     uploadWarehouseFiles(files) {
       const library = this.activeLibrary
@@ -1004,35 +1154,265 @@ export default {
         this.showAlert('请先选择或添加文件库')
         return
       }
+      if (this.warehouseUploading) return
 
-      Array.prototype.forEach.call(files, file => {
-        const fileName = String((file && file.name) || '').split('.')[0].trim()
-        if (!fileName) return
-        if (library.files.indexOf(fileName) > -1) {
-          this.showAlert(`文件库「${library.name}」中已存在同名文件：${fileName}`)
-          return
-        }
+      const fileList = Array.prototype.slice.call(files || [])
+      if (!fileList.length) return
 
-        const formData = new FormData()
-        formData.append('userId', this.resolveUserId())
-        formData.append('indexName', library.indexName)
-        formData.append('file', file)
-        formData.append('fileName', fileName)
+      // 存在待上传任务时追加到当前列表，否则替换上一批结果
+      const existingReadyTasks = this.warehouseUploadTasks.filter(task => task.status === 'ready')
+      const hasReadyStage = existingReadyTasks.length > 0
+      if (existingReadyTasks.length + fileList.length > WAREHOUSE_UPLOAD_MAX_COUNT) {
+        this.showAlert(
+          `单批最多选择 ${WAREHOUSE_UPLOAD_MAX_COUNT} 个文件，当前待上传 ${existingReadyTasks.length} 个，本次选择了 ${fileList.length} 个`
+        )
+        return
+      }
 
-        uploadTaskFile(formData)
-          .then(res => {
-            if (!this.isApiSuccess(res)) {
-              this.showAlert(this.getApiMessage(res, '文件上传失败，请重试'))
-              return
-            }
-            if (library.files.indexOf(fileName) === -1) library.files.push(fileName)
-            this.addHistory('文件上传', `文件库「${library.name}」上传文件：${fileName}`)
-            this.$message && this.$message.success('文件上传成功')
-          })
-          .catch(() => {
-            this.showAlert('文件上传失败，请重试')
-          })
+      // 前置校验：类型、大小、与已入库文件重名、同批文件重名；不通过的直接标为失败且不进入待上传队列
+      const batchFileNames = {}
+      existingReadyTasks.forEach(task => {
+        batchFileNames[task.fileName] = true
       })
+      const tasks = fileList.map(file => {
+        const displayName = String((file && file.name) || '')
+        const fileName = displayName.split('.')[0].trim()
+        const extension =
+          displayName.indexOf('.') > -1 ? displayName.split('.').pop().toLowerCase() : ''
+        let errorMessage = ''
+        if (!fileName) {
+          errorMessage = '文件名无效'
+        } else if (WAREHOUSE_UPLOAD_ALLOWED_EXTENSIONS.indexOf(extension) === -1) {
+          errorMessage = `不支持的文件类型，仅支持 ${WAREHOUSE_UPLOAD_ALLOWED_EXTENSIONS.join('/')}`
+        } else if (file.size > WAREHOUSE_UPLOAD_MAX_SIZE) {
+          errorMessage = `文件大小超过 ${WAREHOUSE_UPLOAD_MAX_SIZE / 1024 / 1024}MB 限制`
+        } else if (library.files.indexOf(fileName) > -1) {
+          errorMessage = `文件库「${library.name}」中已存在同名文件：${fileName}`
+        } else if (batchFileNames[fileName]) {
+          errorMessage = `所选文件中存在同名文件：${fileName}`
+        }
+        if (!errorMessage) batchFileNames[fileName] = true
+        return this.createWarehouseUploadTask(file, displayName, fileName, library, errorMessage)
+      })
+
+      this.warehouseUploadTasks = hasReadyStage
+        ? this.warehouseUploadTasks.concat(tasks)
+        : tasks
+      const rejectedCount = tasks.filter(task => !task.retryAllowed).length
+      if (rejectedCount && this.$message) {
+        this.$message.warning(`有 ${rejectedCount} 个文件未通过校验，详见上传列表`)
+      }
+    },
+    /** 点击「开始上传」：将待上传任务统一转为等待队列并启动并发池 */
+    startWarehouseUploads() {
+      if (this.warehouseUploading) return
+      const readyTasks = this.warehouseUploadTasks.filter(task => task.status === 'ready')
+      if (!readyTasks.length) return
+      readyTasks.forEach(task => {
+        task.status = 'waiting'
+        task.progress = 0
+        task.errorMessage = ''
+        task.autoRetriesLeft = WAREHOUSE_UPLOAD_AUTO_RETRY
+        task.retryAllowed = true
+      })
+      this.warehouseBatchActive = true
+      this.pumpWarehouseQueue()
+    },
+    /** 移除待上传文件（仅待上传阶段可移除） */
+    removeWarehouseTask(task) {
+      if (!task || task.status !== 'ready') return
+      const index = this.warehouseUploadTasks.indexOf(task)
+      if (index > -1) this.warehouseUploadTasks.splice(index, 1)
+    },
+    /** 创建单个上传任务；前置校验不通过的文件直接置为失败且不显示重试按钮 */
+    createWarehouseUploadTask(file, displayName, fileName, library, errorMessage) {
+      return {
+        id: `wh_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        file, // 保留原始 File 对象，重试时复用，无需重新选择文件
+        displayName: displayName || fileName || '未命名文件',
+        fileName,
+        sizeText: FileHelper.humanFileSize((file && file.size) || 0),
+        libraryId: library.id,
+        libraryIndexName: library.indexName,
+        libraryName: library.name,
+        status: errorMessage ? 'failed' : 'ready',
+        progress: 0,
+        errorMessage: errorMessage || '',
+        retryAllowed: !errorMessage,
+        autoRetriesLeft: WAREHOUSE_UPLOAD_AUTO_RETRY
+      }
+    },
+    /** 并发池调度：进行中任务数未达上限时，按顺序启动等待中的任务 */
+    pumpWarehouseQueue() {
+      if (this.warehouseDestroyed) return
+      let activeCount = this.warehouseUploadTasks.filter(task => task.status === 'uploading').length
+      while (activeCount < WAREHOUSE_UPLOAD_CONCURRENCY) {
+        const nextTask = this.warehouseUploadTasks.find(task => task.status === 'waiting')
+        if (!nextTask) break
+        this.startWarehouseUploadTask(nextTask)
+        activeCount += 1
+      }
+      this.checkWarehouseBatchDone()
+    },
+    /** 全部任务结束后汇总结果并给出一次整体提示 */
+    checkWarehouseBatchDone() {
+      if (this.warehouseDestroyed || !this.warehouseBatchActive) return
+      const pending = this.warehouseUploadTasks.some(
+        task => task.status === 'waiting' || task.status === 'uploading'
+      )
+      if (pending) return
+      this.warehouseBatchActive = false
+      const summary = this.warehouseUploadSummary
+      const parts = []
+      if (summary.success) parts.push(`成功 ${summary.success} 个`)
+      if (summary.failed) parts.push(`失败 ${summary.failed} 个`)
+      if (summary.cancelled) parts.push(`已取消 ${summary.cancelled} 个`)
+      const text = `上传结束：${parts.join('，') || '无任务'}`
+      if (!this.$message) return
+      if (summary.failed) this.$message.warning(text)
+      else if (!summary.success && summary.cancelled) this.$message.info(text)
+      else this.$message.success(text)
+    },
+    /** 启动单个文件上传：复用现有单文件接口 uploadTaskFile，独立进度与取消令牌 */
+    startWarehouseUploadTask(task) {
+      task.status = 'uploading'
+      task.progress = 0
+      task.errorMessage = ''
+
+      const cancelSource = axios.CancelToken.source()
+      this.warehouseCancelSources[task.id] = cancelSource
+
+      const formData = new FormData()
+      formData.append('userId', this.resolveUserId())
+      formData.append('indexName', task.libraryIndexName)
+      formData.append('file', task.file)
+      formData.append('fileName', task.fileName)
+
+      uploadTaskFile(formData, {
+        cancelToken: cancelSource.token,
+        timeout: WAREHOUSE_UPLOAD_TIMEOUT,
+        skipErrorHandling: true, // 逐文件错误在列表展示，不弹全局 toast
+        onUploadProgress: event => {
+          if (task.status !== 'uploading') return
+          const total = (event && event.total) || (task.file && task.file.size) || 0
+          if (!total) return
+          const loaded = (event && event.loaded) || 0
+          const percent = Math.min(99, Math.round((loaded / total) * 100))
+          if (percent > task.progress) task.progress = percent
+        }
+      })
+        .then(res => {
+          if (!this.isApiSuccess(res)) {
+            // 业务失败（HTTP 200 但 code 非 0）：不自动重试，允许手动重试
+            this.handleWarehouseUploadFailure(
+              task,
+              this.getApiMessage(res, '文件上传失败，请重试'),
+              false
+            )
+            return
+          }
+          task.status = 'success'
+          task.progress = 100
+          task.errorMessage = ''
+          const library =
+            this.fileLibraries.find(lib => lib.id === task.libraryId) || this.activeLibrary
+          if (library && library.files.indexOf(task.fileName) === -1) {
+            library.files.push(task.fileName)
+          }
+          this.addHistory('文件上传', `文件库「${task.libraryName}」上传文件：${task.fileName}`)
+        })
+        .catch(error => {
+          if (axios.isCancel(error)) {
+            task.status = 'cancelled'
+            task.progress = 0
+            task.errorMessage = '已取消'
+            return
+          }
+          const status = error && error.response && error.response.status
+          // 网络错误 / 超时（无 response）与 5xx 自动重试；4xx 不自动重试
+          const autoRetryable = !status || status >= 500
+          this.handleWarehouseUploadFailure(task, this.getWarehouseUploadError(error), autoRetryable)
+        })
+        .finally(() => {
+          delete this.warehouseCancelSources[task.id]
+          this.pumpWarehouseQueue()
+        })
+    },
+    /** 上传失败处理：可重试错误自动重试一次后回到等待队列，其余置为失败供手动重试 */
+    handleWarehouseUploadFailure(task, message, autoRetryable) {
+      if (autoRetryable && task.autoRetriesLeft > 0) {
+        task.autoRetriesLeft -= 1
+        task.status = 'waiting'
+        task.progress = 0
+        task.errorMessage = `${message}，正在自动重试`
+        return
+      }
+      task.status = 'failed'
+      task.progress = 0
+      task.errorMessage = message || '文件上传失败，请重试'
+      task.retryAllowed = true
+    },
+    /** 从 axios 错误中提取可读的上传失败原因 */
+    getWarehouseUploadError(error) {
+      const response = error && error.response
+      const resData = response && response.data
+      const serverMessage =
+        resData && typeof resData === 'object' ? this.getApiMessage(resData, '') : ''
+      if (serverMessage) return serverMessage
+      const status = response && response.status
+      if (!status) {
+        return error && error.code === 'ECONNABORTED'
+          ? '上传超时，请重试'
+          : '网络异常，请检查网络后重试'
+      }
+      if (status === 401) return '登录失效，请重新登录'
+      if (status === 403) return '无权限上传'
+      if (status === 404) return '上传接口不存在'
+      if (status >= 500) return `服务异常（${status}），请稍后重试`
+      return `上传失败（${status}），请重试`
+    },
+    /** 单文件手动重试：复用原 File 对象重新入队，不影响其他文件 */
+    retryWarehouseTask(task) {
+      if (!task || task.status !== 'failed' || !task.retryAllowed) return
+      task.status = 'waiting'
+      task.progress = 0
+      task.errorMessage = ''
+      task.autoRetriesLeft = WAREHOUSE_UPLOAD_AUTO_RETRY
+      task.retryAllowed = true
+      this.warehouseBatchActive = true
+      this.pumpWarehouseQueue()
+    },
+    /** 取消全部未完成任务：等待中的直接取消，上传中的通过 CancelToken 中断 */
+    cancelWarehouseUploads() {
+      this.warehouseUploadTasks.forEach(task => {
+        if (task.status === 'waiting') {
+          task.status = 'cancelled'
+          task.progress = 0
+          task.errorMessage = '已取消'
+        } else if (task.status === 'uploading') {
+          const source = this.warehouseCancelSources[task.id]
+          if (source && typeof source.cancel === 'function') source.cancel('用户取消上传')
+        }
+      })
+      // 若已无进行中的请求（例如仅剩等待中任务），直接做批次收尾
+      if (!this.warehouseUploadTasks.some(task => task.status === 'uploading')) {
+        this.checkWarehouseBatchDone()
+      }
+    },
+    /** 组件销毁时中断所有进行中的上传请求 */
+    abortWarehouseRequests() {
+      Object.keys(this.warehouseCancelSources || {}).forEach(taskId => {
+        const source = this.warehouseCancelSources[taskId]
+        if (source && typeof source.cancel === 'function') source.cancel('component destroyed')
+      })
+      this.warehouseCancelSources = {}
+    },
+    /** 上传任务状态文案（上传中附带进度百分比，等待自动重试单独提示） */
+    warehouseTaskStatusText(task) {
+      if (!task) return ''
+      if (task.status === 'waiting' && task.errorMessage) return '等待重试'
+      if (task.status === 'uploading') return `上传中 ${task.progress}%`
+      return WAREHOUSE_UPLOAD_STATUS_TEXT[task.status] || ''
     },
     /** 中文文件名转无声调全拼，作为接口需要的索引名 */
     toPinyin(value) {
@@ -1281,6 +1661,148 @@ export default {
   min-width: 160px;
   height: 26px;
   line-height: 26px;
+}
+
+/* 分析材料入库区：批量拖拽选择文件区域 */
+.warehouse-drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  border: 1px dashed #d5d5d5;
+  border-radius: 2px;
+  background: #fafafa;
+  color: #888;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  cursor: pointer;
+}
+.warehouse-drop-zone:hover {
+  border-color: #c0c4cc;
+  color: #606266;
+}
+.warehouse-drop-zone--active {
+  border-color: var(--primary-red);
+  background: #fff5f5;
+  color: var(--primary-red);
+}
+.warehouse-drop-zone--disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 分析材料入库区：批量上传任务列表 */
+.warehouse-upload-panel {
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid #e8e8e8;
+  border-radius: 2px;
+  background: #fafafa;
+}
+.warehouse-upload-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: #666;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.warehouse-upload-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.warehouse-upload-start,
+.warehouse-upload-cancel {
+  flex-shrink: 0;
+}
+.warehouse-upload-start + .warehouse-upload-cancel {
+  margin-left: 8px;
+}
+.warehouse-upload-list {
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.warehouse-upload-item {
+  padding: 4px 0;
+  border-top: 1px dashed #ececec;
+}
+.warehouse-upload-item:first-child {
+  border-top: none;
+}
+.warehouse-upload-item-main {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.warehouse-upload-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #333;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.warehouse-upload-size {
+  flex-shrink: 0;
+  margin-left: 8px;
+  color: #999;
+}
+.warehouse-upload-status {
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.warehouse-upload-status--waiting {
+  color: #909399;
+}
+.warehouse-upload-status--uploading {
+  color: var(--primary-red);
+}
+.warehouse-upload-status--success {
+  color: #67c23a;
+}
+.warehouse-upload-status--failed {
+  color: #f56c6c;
+}
+.warehouse-upload-status--cancelled {
+  color: #909399;
+}
+.warehouse-upload-retry,
+.warehouse-upload-remove {
+  flex-shrink: 0;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+.warehouse-upload-progress {
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #ececec;
+}
+.warehouse-upload-progress-bar {
+  height: 100%;
+  background: var(--primary-red);
+  transition: width 0.15s ease;
+}
+.warehouse-upload-error {
+  margin-top: 2px;
+  color: #f56c6c;
+  font-size: 10px;
+  line-height: 1.4;
+  word-break: break-all;
 }
 
 .optional-row .optional-item {

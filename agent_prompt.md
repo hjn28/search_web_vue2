@@ -1567,3 +1567,73 @@
 - 接收时间：2026-12-22 09:58:39
 - 处理状态：已完成
 - 执行说明：AdviceClusterRight.resolveReportDataBase 去掉 ['jianyi','yian','yusuan'] 白名单与写死的 'jianyi' 兜底；all_uniqueIds 的 key 优先取左侧 taskAiParams.database（与 aiObj.database 一致），其次勾选行 data_base、resultDataBase、lastClusterSearchParams.data_base，均无则返回空数组。eslint 通过。
+### 16:23:53
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\ClusterResultTable.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 点击表格列表中标签按钮，调用的接口返回的数据是这个txt文本中；需要在打开的标签弹框中，第三个tab栏中；将数据返回的数据项对应到展示的树中，显示高亮 并将滚动条调整到这个位置；
+- 接收时间：2026-12-22 16:23:53
+- 处理状态：处理中
+### 16:30:11
+- 原始提示词：目前的接口，是在点击标签的调用，应该在打开弹窗后，点击建议分类 在调用，那个好；因为点击tab也会涉及到切换；但每次点击标签调用；就是正常的 不影响性能，但调用的频率会搞
+- 接收时间：2026-12-22 16:30:11
+- 处理状态：处理中
+### 16:32:25
+- 原始提示词：这个建议分类 原先的接口返回的树，是可以只调用一次 就不用重复加载了；还是说这个也不会在重复请求
+- 接收时间：2026-12-22 16:32:25
+- 处理状态：处理中
+### 16:54:49
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\FilterConditions.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 分析材料入库区，这里的上传文件改为批量上传 # 任务：把前端单文件上传改造为“批量上传”（前端并发循环调用现有单文件接口）  ## 背景 项目里目前上传是逐个文件调用同一个单文件上传接口。现在要支持一次选择多个文件（预计一次 10 个左右）， 希望改造成“批量上传”的交互，但**不新增、不修改后端接口**，仍然复用现有的单文件上传接口。  ## 先做的事（不要直接改代码） 1. 阅读项目结构，确认技术栈（框架、状态管理、请求封装、UI 组件库）。 2. 找到现有单文件上传的实现：    - 上传组件/页面文件    - 调用上传接口的函数（request/axios/fetch 封装）    …（截断）
+- 接收时间：2026-12-22 16:54:49
+- 处理状态：已完成
+- 执行说明：已完成第1—4步分析并汇报：定位分析材料入库区上传实现于 AdviceClusterLeft.vue（pickWarehouseFiles / onWarehouseFileChange / uploadWarehouseFiles），接口为 uploadTaskFile → POST /task/uploadFile（form-data: userId/indexName/file/fileName），axios 0.21.4（仅支持 CancelToken，不支持 AbortController），req.js 尚不支持 onUploadProgress/cancelToken 透传；规划改动 req.js、login.js、AdviceClusterLeft.vue，待用户确认后编码。
+### 16:59:22
+- 原始提示词：单文件小于等于10MB；单批10个文件；开始编码
+- 接收时间：2026-12-22 16:59:22
+- 处理状态：已完成
+- 执行说明：按确认参数（单文件≤10MB、单批10个）完成批量上传改造：① req.js 的 request/httpPost 支持 timeout、onUploadProgress、cancelToken、skipErrorHandling，拦截器对 CancelToken 取消请求不再弹全局 toast，skipErrorHandling 仅跳过通用 toast 保留 401/403 处理；② login.js 的 uploadTaskFile 支持第二参数透传请求配置；③ AdviceClusterLeft.vue 分析材料入库区改为手写并发池（并发2，单批上限10，单文件上限10MB，类型 doc/docx/pdf/txt/xls/xlsx/ppt/pptx，超时5分钟，网络/超时/5xx 自动重试1次，4xx/业务失败不自动重试），逐文件展示等待中/上传中+进度/成功/失败/已取消，支持单文件重试（复用原 File 对象）、取消全部（axios CancelToken）、前置校验、结果汇总；上传期间禁用上传按钮/文件库下拉/添加文件库，组件销毁时中断请求；未改动后端接口及其他上传流程。eslint 与 vue 模板编译、生产构建均通过。
+### 17:10:21
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 上传文件的时候，不应该是选择多个 然后上传吗 目前还是一个一个的上传
+- 接收时间：2026-12-22 17:10:21
+- 处理状态：已完成
+- 执行说明：将分析材料入库区改为两步式批量上传交互：点击「上传文件」可一次多选（multiple），选中的文件先加入列表并标记为「待上传」，可继续多选追加（单批合计≤10 个，含同批重名/类型/大小/已入库重名校验）、可逐个「移除」；列表头部显示待上传数量与「开始上传（n）」按钮，点击后所有待上传文件一次性进入并发池（并发2）逐个调用原单文件接口，后续进度/自动重试/单文件重试/取消全部逻辑不变；完成后再选新文件会替换上一批列表。eslint 与 vue 模板编译通过。
+### 17:17:04
+- 原始提示词：点击上传文件，是可以批量选择文件；目前的还是一次选择一个文件，不符合
+- 接收时间：2026-12-22 17:17:04
+- 处理状态：已完成
+- 执行说明：确认入库区 input 本身 multiple=true；在 AdviceClusterLeft.vue 中为 pickWarehouseFiles 增加 input.multiple=true 与 setAttribute('multiple','multiple') 双重保障，并新增拖拽批量选择区域（onWarehouseDragEnter/DragOver/DragLeave/Drop 及样式）支持一次拖入多个文件；ESLint 与模板编译通过（随后重新打包与验证见 17:27:10 条目）。
+### 17:24:51
+- 原始提示词：<task-notification> <task-id>bi08ldu4s</task-id> <tool-use-id>call_01_SndOAS93t9MF2WkbZU4u9269</tool-use-id> <output-file>C:\Users\HJN\AppData\Local\Temp\claude\c3c09a2206babb65\c5bdcf7f-5638-4446-8a7d-ee3e041597bb\tasks\bi08ldu4s.output</output-file> <status>failed</status> <summary>Background command "Start dev server on port 8090" failed with exit code 1</summary> </task-notification>
+- 接收时间：2026-12-22 17:24:51
+- 处理状态：已完成
+- 执行说明：此条为后台 dev server 已被停止的系统通知，无用户操作；临时验证脚本与文件已清理。
+### 17:25:27
+- 原始提示词：有思路解决批量上传多个文件吗，然后在按照一个一个的并发执行；先分析思路，与处理方式
+- 接收时间：2026-12-22 17:25:27
+- 处理状态：已完成
+- 执行说明：输出了批量上传两层思路分析：选择暂存层（multiple 输入 + 拖拽批量 + 待上传列表 + 前置校验）与并发调度层（状态机、手写并发池上限2、onUploadProgress 逐文件进度、网络/5xx 自动重试1次、4xx/业务失败不自动重试、CancelToken 取消全部、结果汇总与文件库去重），并说明单选的常见原因（旧构建/缓存、Windows 弹窗需 Ctrl/Shift、重要文件弹窗的独立单文件输入框）。本轮未改代码。
+### 17:27:10
+- 原始提示词：需要
+- 接收时间：2026-12-22 17:27:10
+- 处理状态：已完成
+- 执行说明：整理代码并通过 ESLint、Vue 模板编译检查；执行 npm run pack 成功重建 search_web 与 search_web.zip（zip 中已含拖拽批量上传新界面）。基于构建产物启动静态服务+无头 Chrome（CDP 拦截接口 mock）完成 36 项端到端验证全部通过：input multiple=true、一次多选 5 文件进入待上传、拖拽追加及类型/10MB/重名/同批校验、开始上传后最大并发 2、5xx 自动重试 1 次成功、400 不自动重试可手动重试、业务失败不自动重试、取消全部且无全局网络异常 toast、成功文件写入文件库不重复、请求 URL 仍为 rest/task/uploadFile 且 form-data 字段不变、超过 10 个文件触发数量上限提示。临时验证文件已清理。
+
+## 2026-12-23
+### 09:17:42
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 重要文件下拉框增加清除功能，同时清空下方的篇章节句；
+- 接收时间：2026-12-23 09:17:42
+- 处理状态：处理中
+
+## 2026-12-24
+### 09:28:58
+- 原始提示词：<ide_selection>The user selected the lines 887 to 887 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue: const res = await getDocumentDetail({ data_base: dataBase, es_id: esId })  This may or may not be related to the current task.</ide_selection> const res = await getDocumentDetail({ data_base: dataBase, es_id: esId }) 这里处理的返回数据，详情界面在渲染的时候，为什么/n没有了；排查下是什么问题；
+- 接收时间：2026-12-24 09:28:58
+- 处理状态：已完成
+- 执行说明：排查确认换行丢失并非接口数据或中途被裁剪，而是 v-html 渲染纯文本正文时 HTML 会折叠 \n（旧实现 onViewDetail 里有 .replace(/\n/g, '<br/>')，切换接口后遗漏）。在 AdviceClusterRight.vue 新增 formatDocumentDetailHtml 对接口提取的正文做处理：先剔除标签间排版换行，再把正文 \n 转为 <br/>，onViewDetail 写入 detail.html 前调用；eslint 通过。
+### 10:22:48
+- 原始提示词：<ide_selection>The user selected the lines 165 to 165 from d:\CSC\RD\search_web\src\views\adviceSearch\components\FilterConditions.vue: 重要文件：  This may or may not be related to the current task.</ide_selection> 重要文件的清除逻辑有问题；清除了之后，为什么再次选择的时候，进行检索的时候，参数中的值是空的；排查下这个问题
+- 接收时间：2026-12-24 10:22:48
+- 处理状态：已完成
+- 执行说明：根因是重要文件树缓存只存了树数组、没存文件 id：清除后 FileIdCurrent 被置空，再次选择同一文件命中 outlineTreeCache 直接 return，不再请求接口也未恢复 FileIdCurrent，导致检索参数 important_file.file 为空。修复 FilterConditions.vue：缓存改为 { tree, fileId } 并在命中时一并恢复；loadOutlineTree 开头先清空 FileIdCurrent 避免切换失败时残留旧文件 id；重置与切出建议库时改走 loadOutlineTree('') 统一清空并让在途请求失效；eslint 通过。
+### 10:26:16
+- 原始提示词：问题是：重要文件已经加载好了数据，选中之后，点击开始检索的时候，这个file参数是选中的值；使用清除操作选中的重要文件时，再次选中这个值，点击检索，发现这个file参数中的值 是空的
+- 接收时间：2026-12-24 10:26:16
+- 处理状态：已完成
+- 执行说明：确认该复现路径与上一轮修复的根因完全一致：首次选中走请求设置 FileIdCurrent，清除走 loadOutlineTree('') 置空，再次选中同一文件命中 outlineTreeCache 跳过请求且未恢复 FileIdCurrent，导致 important_file.file 为空；上一轮修改已将缓存改为 { tree, fileId } 并在命中时恢复，无需额外改动。

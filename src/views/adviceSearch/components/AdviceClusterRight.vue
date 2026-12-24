@@ -894,7 +894,7 @@ export default {
           throw new Error((res && (res.message || res.msg)) || '文档详情加载失败')
         }
         const data = res && res.data !== undefined ? res.data : res
-        const html = this.extractDocumentDetailHtml(data)
+        const html = this.formatDocumentDetailHtml(this.extractDocumentDetailHtml(data))
         this.$store.commit('adviceCluster/SET_DETAIL', {
           visible: true,
           html: html || '暂无正文内容',
@@ -919,6 +919,20 @@ export default {
         if (typeof value[key] === 'string' && value[key]) return value[key]
       }
       return value.data !== undefined ? this.extractDocumentDetailHtml(value.data) : ''
+    },
+    /**
+     * 详情正文换行处理：
+     * 接口返回的正文若为纯文本（段落间用 \n 分隔），直接交给 v-html 渲染时
+     * HTML 会把换行折叠为空白，导致分段丢失；这里把正文中的 \n 转为 <br/>。
+     * HTML 标签之间的排版换行先剔除，避免额外插入 <br/>。
+     */
+    formatDocumentDetailHtml(raw) {
+      const text = String(raw || '')
+      if (!text) return ''
+      return text
+        .replace(/\s*\r?\n\s*(?=<)/g, '')
+        .replace(/(<\/?[^>]+>)[ \t]*\r?\n[ \t]*/g, '$1')
+        .replace(/\r?\n/g, '<br/>')
     },
     onExpandTitleClick(item) {
       if (!item) return
