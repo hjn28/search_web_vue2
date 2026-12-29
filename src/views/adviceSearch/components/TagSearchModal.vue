@@ -102,7 +102,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="firstSaveTime" label="首次保存时间" width="108"></el-table-column>
+          <el-table-column prop="firstSaveTime" label="时间" width="108"></el-table-column>
           <el-table-column prop="operator" label="操作人" width="80"></el-table-column>
           <el-table-column label="操作" width="100" align="center">
             <template slot-scope="{ row }">

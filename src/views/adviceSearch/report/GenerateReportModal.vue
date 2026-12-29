@@ -80,8 +80,9 @@
                   <input v-model="selectedOption" type="radio" name="gen-report-mode" :value="item.value" />{{ item.label }}
                 </label>
               </div>
-              <label class="option-item">
-                <input v-model="selectedOption" type="radio" name="gen-report-mode" :value="optionValues.reportBureauDigest" />建议局摘报
+              <!-- 十五五报告：直接生成入口始终展示；汇总要点入口仅点击十五五汇总要点（zhaiyao_type='sww'）时展示 -->
+              <label v-if="isFifteenFiveOptionVisible" class="option-item">
+                <input v-model="selectedOption" type="radio" name="gen-report-mode" :value="optionValues.reportFifteenFive" />十五五报告
               </label>
 
               <label class="option-item">
@@ -158,18 +159,10 @@ export const ReportOption = {
   /* 输出分析报告 */
   reportDefault: 'report-default',
   reportDigest: 'report-digest',
-  reportBureauDigest: 'report-bureau-digest',
+  reportFifteenFive: 'report-fifteen-five',
   reportDelegation: 'report-delegation',
   reportUndertaker: 'report-undertaker'
 }
-
-/**
- * 「建议局摘报」提交接口时 aiObj.type 的取值。
- * 注意：zhaiyao_type 只在汇总要点（type='1'）中使用；
- * 分析报告（type='2'/'3'）通过 aiObj.type 区分模板，不带 zhaiyao_type。
- * 后端如调整枚举，只需改这一处。
- */
-export const BUREAU_DIGEST_REPORT_TYPE = 'jyjzb'
 
 /** 全部合法生成方式 */
 export const validReportOptions = new Set(Object.values(ReportOption))
@@ -195,7 +188,7 @@ export const summaryZhaiyaoTypeMap = {
 export const reportLabels = {
   [ReportOption.reportDefault]: '默认',
   [ReportOption.reportDigest]: '摘报',
-  [ReportOption.reportBureauDigest]: '建议局摘报',
+  [ReportOption.reportFifteenFive]: '十五五报告',
   [ReportOption.reportDelegation]: '代表团',
   [ReportOption.reportUndertaker]: '承办单位'
 }
@@ -217,6 +210,7 @@ const {
   summaryRepresentative,
   reportDefault,
   reportDigest,
+  reportFifteenFive,
   reportDelegation,
   reportUndertaker
 } = ReportOption
@@ -357,14 +351,24 @@ export default {
       return this.isReportMode && String((this.qdNeedObj && this.qdNeedObj.zhaiyao_type) || '') === 'sww'
     },
     /**
-     * 选中「按照十五五规划纲要归类」或任务本身是十五五任务时，目录由规划纲要树决定，
-     * 左侧的文件上传与目录编辑/目录结构两块区域禁用。
+     * 「十五五报告」选项展示条件：
+     *   - 直接生成入口（showSummaryOptions=true）：展示；
+     *   - 通过汇总要点生成入口（showSummaryOptions=false）：仅点击的汇总要点是十五五汇总要点时展示。
+     */
+    isFifteenFiveOptionVisible() {
+      if (!this.isReportMode) return false
+      if (this.showSummaryOptions) return true
+      return this.isSwwTask
+    },
+    /**
+     * 选中「按照十五五规划纲要归类」或「十五五报告」，或任务本身是十五五任务时，
+     * 目录由规划纲要树决定，左侧的文件上传与目录编辑/目录结构两块区域禁用。
      */
     leftAreasDisabled() {
       return (
-        (this.isReportMode && this.showSummaryOptions && this.selectedOption === summaryPlan) ||
-        this.isSwwTask
-      )
+        this.isReportMode &&
+        (this.selectedOption === summaryPlan || this.selectedOption === reportFifteenFive)
+      ) || this.isSwwTask
     },
     reportGridItems() {
       return reportGridItems
@@ -389,16 +393,19 @@ export default {
     }
   },
   watch: {
-    /** 规划纲要选项暂存并清空目录；离开时恢复，单位模板之间清空另一侧 */
+    /** 不需要目录的选项（十五五汇总要点 / 十五五报告）暂存并清空目录；离开时恢复，单位模板之间清空另一侧 */
     selectedOption(val, oldVal) {
-      if (this.isReportMode && this.showSummaryOptions) {
-        if (val === summaryPlan && oldVal !== summaryPlan) {
+      if (this.isReportMode) {
+        const noTreeOptions = [summaryPlan, reportFifteenFive]
+        const oldNoTree = noTreeOptions.indexOf(oldVal) !== -1
+        const newNoTree = noTreeOptions.indexOf(val) !== -1
+        if (!oldNoTree && newNoTree) {
           this.treeBeforePlan = this.normalizeTree(this.treeData)
           this.treeData = []
           this.activeId = null
           this.activeNode = null
           this.form.name = ''
-        } else if (oldVal === summaryPlan && val !== summaryPlan) {
+        } else if (oldNoTree && !newNoTree) {
           this.treeData = this.normalizeTree(this.treeBeforePlan)
           const first = this.visibleNodesList[0]
           if (first) {
@@ -491,7 +498,10 @@ export default {
      */
     ensureSelectedOption() {
       const summaryValues = this.summaryOptionItems.map(item => item.value)
-      const reportValues = Object.values(ReportOption).filter(value => !summaryOptions.has(value))
+      const reportValues = Object.values(ReportOption).filter(value =>
+        !summaryOptions.has(value) &&
+        (value !== ReportOption.reportFifteenFive || this.isFifteenFiveOptionVisible)
+      )
       const available = this.showSummaryOptions ? summaryValues.concat(reportValues) : reportValues
       if (available.indexOf(this.selectedOption) !== -1) return
       this.selectedOption = this.showSummaryOptions && summaryValues.length ? summaryValues[0] : reportDefault

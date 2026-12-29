@@ -4,15 +4,22 @@
 
     <div class="header">
       <div class="title_sty">
-        <label class="title2">
-          <input type="radio" :checked="isCheckZywj" @change="changeCheck(1)" class="inpCheck" />中央文件
-        </label>
-        <label class="title2">
-          <input type="radio" :checked="isCheckGwyzcwjk" @change="changeCheck(2)" class="inpCheck" />国务院政策文件库
-        </label>
-        <label class="title2">
-          <input type="radio" :checked="isCheckGjgzk" @change="changeCheck(3)" class="inpCheck" />国家规章库
-        </label>
+        <div class="title-row">
+          <label class="title2">
+            <input type="radio" :checked="isCheckZywj" @change="changeCheck(1)" class="inpCheck" />中央文件
+          </label>
+          <label class="title2">
+            <input type="radio" :checked="isCheckGwyzcwjk" @change="changeCheck(2)" class="inpCheck" />国务院政策文件库
+          </label>
+          <label class="title2">
+            <input type="radio" :checked="isCheckGjgzk" @change="changeCheck(3)" class="inpCheck" />国家规章库
+          </label>
+        </div>
+        <div class="title-row">
+          <label class="title2">
+            <input type="radio" :checked="isCheckRdsjk" @change="changeCheck(4)" class="inpCheck" />人大数据库
+          </label>
+        </div>
       </div>
 
       <div class="themTitle">{{ themTitle }}</div>
@@ -164,6 +171,7 @@ export default {
       isCheckZywj: true,
       isCheckGwyzcwjk: false,
       isCheckGjgzk: false,
+      isCheckRdsjk: false,
       isCheckMuti: false,
       themTitle: '中央文件',
       currentDom: '',
@@ -175,7 +183,8 @@ export default {
       wjkOptions: [
         { value: '中央文件', label: '中央文件' },
         { value: '国务院政策文件库', label: '国务院政策文件库' },
-        { value: '国务规章库', label: '国务规章库' }
+        { value: '国务规章库', label: '国务规章库' },
+        { value: '人大数据库', label: '人大数据库' }
       ],
       checkObjArr: [],
       sideSearchXL: {},
@@ -248,6 +257,8 @@ export default {
             this.themTitle = '国务院政策文件库（' + (resData?.totalElements || 0) + '件）'
           } else if (this.database === '003') {
             this.themTitle = '国家规章库（' + (resData?.totalElements || 0) + '件）'
+          } else if (this.database === '004') {
+            this.themTitle = '人大数据库（' + (resData?.totalElements || 0) + '件）'
           }
         }
         this.$nextTick(() => {
@@ -564,6 +575,8 @@ export default {
             this.themTitle = '国务院政策文件库（' + (resData?.totalElements || 0) + '件）'
           } else if (this.database === '003') {
             this.themTitle = '国家规章库（' + (resData?.totalElements || 0) + '件）'
+          } else if (this.database === '004') {
+            this.themTitle = '人大数据库（' + (resData?.totalElements || 0) + '件）'
           }
           if (resData?.statistics && resData.statistics.length > 0 && resData.statistics[0].children) {
             this.statistics = resData.statistics[0].children[0] || []
@@ -658,6 +671,7 @@ export default {
         this.isCheckZywj = false
         this.isCheckGwyzcwjk = false
         this.isCheckGjgzk = false
+        this.isCheckRdsjk = false
       }
       if (val === 1) {
         this.themTitle = '中央文件'
@@ -673,6 +687,11 @@ export default {
         this.themTitle = '国家规章库'
         this.database = '003'
         this.isCheckGjgzk = !this.isCheckGjgzk
+        this.search()
+      } else if (val === 4) {
+        this.themTitle = '人大数据库'
+        this.database = '004'
+        this.isCheckRdsjk = !this.isCheckRdsjk
         this.search()
       }
     },
@@ -732,8 +751,15 @@ export default {
   left: 24px;
   top: 10px;
   display: flex;
+  flex-direction: column;
   gap: 4px;
   font-size: 18px;
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.4;
+  }
   .title2 {
     display: inline-flex;
     align-items: center;

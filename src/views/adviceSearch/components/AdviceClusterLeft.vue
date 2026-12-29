@@ -31,23 +31,37 @@
 
         <!-- ---- 中部：构建分析的分类体系 ---- -->
         <div class="panel">
-          <div class="section-title">
+          <div class="section-title category-section-title">
             <span>构建分析的分类体系</span>
             <div class="section-actions section-actions-compact">
-              <button class="btn btn-outline btn-sm" @click="openWordTemplateModal">上传分类模板</button>
+              <div class="action-stack">
+                <button class="btn btn-outline btn-sm" @click="openWordTemplateModal">上传分类模板</button>
+                <a
+                  class="template-download-link"
+                  :href="directoryTemplateUrl"
+                  download="文档目录解析上传模板.docx"
+                >模板下载</a>
+              </div>
               <button class="btn btn-outline btn-sm" @click="assistExpanded = !assistExpanded">辅助分类构建</button>
-              <!-- 分类体系有值才可上传；上传成功后原按钮宽度内展示文件名 -->
-              <button
-                v-if="!studyFileName"
-                class="btn btn-outline btn-sm study-upload-btn"
-                :disabled="!canUploadStudy || studyUploading"
-                @click="pickStudyFile"
-              >
-                {{ studyUploading ? '上传中...' : '上传分类学习资料' }}
-              </button>
-              <div v-else class="study-file-chip" :title="studyFileName">
-                <span class="study-file-name">{{ studyFileName }}</span>
-                <button type="button" class="study-file-close" title="关闭" @click.stop="clearStudyFile">×</button>
+              <div class="action-stack">
+                <!-- 分类体系有值才可上传；上传成功后原按钮宽度内展示文件名 -->
+                <button
+                  v-if="!studyFileName"
+                  class="btn btn-outline btn-sm study-upload-btn"
+                  :disabled="!canUploadStudy || studyUploading"
+                  @click="pickStudyFile"
+                >
+                  {{ studyUploading ? '上传中...' : '上传分类学习资料' }}
+                </button>
+                <div v-else class="study-file-chip" :title="studyFileName">
+                  <span class="study-file-name">{{ studyFileName }}</span>
+                  <button type="button" class="study-file-close" title="关闭" @click.stop="clearStudyFile">×</button>
+                </div>
+                <a
+                  class="template-download-link"
+                  :href="studyTemplateUrl"
+                  download="学习资料上传模板.docx"
+                >模板下载</a>
               </div>
               <!-- 修改：拆分固定文本与滚动文本 -->
               <button class="btn btn-outline btn-sm marquee-btn" @click="importantFileUpload">
@@ -412,6 +426,9 @@ export default {
       studyFileName: '',
       studyContent: '',
       studyUploading: false,
+      /* ---- 模板下载地址（public/static 下的 docx 模板） ---- */
+      directoryTemplateUrl: encodeURI('static/文档目录解析上传模板.docx'),
+      studyTemplateUrl: encodeURI('static/学习资料上传模板.docx'),
 
       /* ---- 放大编辑弹窗：field 标识回写目标，避免用标题字符串做路由 ---- */
       editor: { visible: false, field: '', value: '', title: '', placeholder: '' },
@@ -801,15 +818,19 @@ export default {
      * 成功后按钮区域展示文件名；接口返回的内容在开始检索时作为 study_content 提交。
      */
     submitStudyFile(file) {
-      const words = this.studyWords
-      if (!words) {
+      // 分类体系内容按换行拆分为数组，form-data 中以 JSON 数组字符串提交
+      const words = String(this.studyWords || '')
+        .split(/[\r\n]+/)
+        .map(word => word.trim())
+        .filter(Boolean)
+      if (!words.length) {
         this.showAlert('请先填写构建分析的分类体系后再上传分类学习资料')
         return
       }
 
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('words', words)
+      formData.append('words', JSON.stringify(words))
 
       this.studyUploading = true
       uploadStudyFile(formData)
@@ -835,7 +856,7 @@ export default {
       const pick = value => {
         if (typeof value === 'string') return value
         if (!value || typeof value !== 'object') return ''
-        const keys = ['study_content', 'studyContent', 'content', 'text', 'words']
+        const keys = ['text']
         for (const key of keys) {
           if (typeof value[key] === 'string' && value[key].trim()) return value[key]
         }
@@ -1063,7 +1084,9 @@ export default {
             4: '失败'
           }
           const files = this.extractImportantFileRows(res).map(row => {
-            const name = String(row.arg || row.file_name || row.name || '').trim()
+            const rawName = String(row.arg || row.file_name || row.name || '').trim()
+            // 接口返回的文件名（arg）去掉后缀名展示
+            const name = rawName.replace(/\.[^./\\]+$/, '') || rawName
             return {
               ...row,
               id: row.id || '',
@@ -1501,15 +1524,47 @@ export default {
   border-radius: 2px;
 }
 
+.category-section-title {
+  align-items: flex-start;
+}
+.category-section-title > span {
+  line-height: 26px;
+}
+/* 标题区因下方模板下载链接变高，红色竖条需对齐标题文字中心（26px / 2）而非整个容器高度 */
+.section-title.category-section-title::before {
+  top: 13px;
+}
+
 .section-actions-compact {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 .section-actions-compact > * {
   margin-right: 16px;
 }
 .section-actions-compact > *:last-child {
   margin-right: 0;
+}
+
+/* 按钮 + 下方「模板下载」的纵向组合 */
+.action-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+.template-download-link {
+  margin-top: 4px;
+  color: var(--primary-red);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.template-download-link:hover {
+  text-decoration: underline;
 }
 
 /* 分类学习资料：上传按钮与文件名展示共用同一宽度 */

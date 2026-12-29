@@ -72,7 +72,6 @@
               :data="proposalCategoryTree"
               :props="proposalTreeProps"
               node-key="id"
-              highlight-current
               default-expand-all
               :expand-on-click-node="false"
             >
@@ -728,6 +727,15 @@ export default {
   min-width: 0;
   padding: 0 4px;
   box-sizing: border-box;
+}
+
+/* 建议分类仅展示匹配到的选中态，禁止点击切换选中/出现可点击反馈 */
+:deep(.tag-assign-proposal-tree .el-tree-node__content) {
+  cursor: default;
+}
+:deep(.tag-assign-proposal-tree .el-tree-node__content:hover),
+:deep(.tag-assign-proposal-tree .el-tree-node:focus > .el-tree-node__content) {
+  background-color: transparent;
 }
 
 /* getJyfxByBm 返回的建议分析项在树中高亮 */

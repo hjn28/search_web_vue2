@@ -113,7 +113,7 @@
       :initial-tag="tagTargetInitial"
       :session="tagTargetSession"
       :jy-bh="tagTargetJyBh"
-      @close="tagAssignVisible = false"
+      @close="closeTagAssign"
       @save="onTagSave"
     />
 
@@ -162,6 +162,15 @@
             @click="submitTagTask()"
           >
             打入标签
+          </button>
+          <!-- 批量标签：仅建议库显示，勾选多条数据后统一打标签 -->
+          <button
+            v-if="isSuggestionDatabase"
+            class="btn btn-outline btn-sm"
+            :disabled="tagSaving || !selectedIds.length"
+            @click="openBatchTagAssign"
+          >
+            批量标签
           </button>
         </div>
 
@@ -299,8 +308,7 @@ import {
   validReportOptions,
   summaryOptions,
   summaryZhaiyaoTypeMap,
-  reportLabels,
-  BUREAU_DIGEST_REPORT_TYPE
+  reportLabels
 } from '../report/GenerateReportModal.vue'
 
 /** 结果类型：'1' 汇总要点，'2' 分析报告 */
@@ -308,12 +316,12 @@ const summaryType = { digest: '1', report: '2' }
 
 /**
  * 分析报告（type '2'/'3'）aiObj.type 取值：
- *   摘报 → zhaibao；建议局摘报 → jyjzb；默认/代表团/承办单位 → minzheng。
- * 分析报告不带 zhaiyao_type，模板区分全部走这里的 aiObj.type。
+ *   摘报 → zhaibao；十五五报告 → sww；默认/代表团/承办单位 → minzheng。
+ * 分析报告模板区分全部走这里的 aiObj.type。
  */
 const reportAiTypeMap = {
   [ReportOption.reportDigest]: 'zhaibao',
-  [ReportOption.reportBureauDigest]: BUREAU_DIGEST_REPORT_TYPE
+  [ReportOption.reportFifteenFive]: 'sww'
 }
 const defaultReportAiType = 'minzheng'
 
@@ -402,6 +410,8 @@ export default {
       tagAssignVisible: false,
       /** 行「标签」按钮对应的当前行数据 */
       tagTargetRow: null,
+      /** 标签弹框是否为批量模式（勾选多条数据后点击「批量标签」） */
+      tagAssignBatch: false,
       /** 已保存的标签数据（行 id → { rowId, taskId, adviceId, type, tag1, tag2, tag3, date }） */
       tagSaveMap: {},
       /** 分类体系树数据（随标签保存记录，供打入标签接口提交） */
@@ -543,10 +553,20 @@ export default {
       }
     },
     /**
+     * 标签弹框来源行：单行标签取点击行；批量标签取第一个勾选行
+     * （「建议分类」接口 getJyfxByBm 按单条建议查询，批量时以第一条为准）。
+     */
+    tagAssignSourceRow() {
+      if (this.tagAssignBatch) return this.selectedRows[0] || null
+      return this.tagTargetRow
+    },
+    /**
      * 标签弹框回显数据：优先本次会话已保存的标签（tagSaveMap），
      * 否则取当前行详情带回的 tag1/tag2/tag3（兼容 taglist 数组）。
+     * 批量标签不做回显。
      */
     tagTargetInitial() {
+      if (this.tagAssignBatch) return null
       const row = this.tagTargetRow
       if (!row) return null
       const saved = this.tagSaveMap[row.id]
@@ -561,13 +581,13 @@ export default {
     },
     /** 当前行届次：打开标签弹框调用 getJyfxByBm 的 jcId（string） */
     tagTargetSession() {
-      const row = this.tagTargetRow
+      const row = this.tagAssignSourceRow
       if (!row || row.session === undefined || row.session === null) return ''
       return String(row.session)
     },
     /** 当前行建议编号：打开标签弹框调用 getJyfxByBm 的 jyBh（integer） */
     tagTargetJyBh() {
-      const row = this.tagTargetRow
+      const row = this.tagAssignSourceRow
       if (!row || row.id === undefined || row.id === null || row.id === '') return ''
       const num = Number(row.id)
       return Number.isFinite(num) ? Math.trunc(num) : ''
@@ -997,6 +1017,17 @@ export default {
         this.showAlert('请选择有效的生成方式')
         return
       }
+      // 「十五五报告」两种来源：
+      //   1. 直接生成（result 表格入口，走 type '3'）；
+      //   2. 从任务队列十五五汇总要点继续生成（走 type '2'）；
+      // 其他汇总要点（非十五五）不允许选该选项。
+      if (option === ReportOption.reportFifteenFive && this.generateReportFromTaskQueue) {
+        const isSwwSummaryTask = String((this.taskQueueQdNeedObj && this.taskQueueQdNeedObj.zhaiyao_type) || '') === 'sww'
+        if (!isSwwSummaryTask) {
+          this.showAlert('请选择有效的生成方式')
+          return
+        }
+      }
       const tree = Array.isArray(payload.tree) ? payload.tree : []
 
       if (this.generateReportFromTaskQueue) {
@@ -1096,16 +1127,20 @@ export default {
     },
     /**
      * 输出分析报告（type '3'）：默认模板输出＝正常生成分析报告（aiObj.type=minzheng，不带单位参数），
-     * 摘报＝aiObj.type=zhaibao，建议局摘报＝aiObj.type=jyjzb，
+     * 摘报＝aiObj.type=zhaibao，十五五报告＝aiObj.type=sww（preset_subtopics 为空、qdNeedObj 带 zhaiyao_type='sww'），
      * 代表团/承办单位＝分析报告下增加对应单位参数（显示名）
      */
     submitReportGenerate(option, payload, tree, selected) {
       const words = TreeHelper.collectNodeNames(tree)
+      const isFifteenFive = option === ReportOption.reportFifteenFive
       const qdNeedObj = tree.length
-        ? { words, tree, time: this.estimateTaskTime(selected.length, 5) }
-        : { words, time: this.estimateTaskTime(selected.length, 6) }
+        ? { words, tree, time: this.estimateTaskTime(selected.length, 8) }
+        : { words, time: this.estimateTaskTime(selected.length, 10) }
+      if (isFifteenFive) qdNeedObj.zhaiyao_type = 'sww'
       const extraParam = this.buildUnitParam(option, payload)
-      const presetSubtopics = ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
+      const presetSubtopics = isFifteenFive
+        ? {}
+        : ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
       const reportType = reportAiTypeMap[option] || defaultReportAiType
 
       this.addHistory('生成分析报告', `按${reportLabels[option] || ''}模板生成分析报告`)
@@ -1138,11 +1173,16 @@ export default {
     /** 从任务队列继续生成分析报告（type '2'）：数据源为已取回的任务结果 */
     submitTaskReportGenerate(option, payload, tree) {
       const recordCount = this.jljgzsData.length
+      const isFifteenFive = option === ReportOption.reportFifteenFive
       const qdNeedObj = tree.length
-        ? { words: TreeHelper.collectNodeNames(tree), tree, time: this.estimateTaskTime(recordCount, 5) }
-        : { words: this.lastReportWords, time: this.estimateTaskTime(recordCount, 6) }
+        ? { words: TreeHelper.collectNodeNames(tree), tree, time: this.estimateTaskTime(recordCount, 4) }
+        : { words: this.lastReportWords, time: this.estimateTaskTime(recordCount, 5) }
+      // 十五五报告：任务快照标记十五五，便于队列展示与后续识别
+      if (isFifteenFive) qdNeedObj.zhaiyao_type = 'sww'
       const extraParam = this.buildUnitParam(option, payload)
-      const presetSubtopics = ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
+      const presetSubtopics = isFifteenFive
+        ? {}
+        : ReportBuilder.buildPresetSubtopics(TreeHelper.treeToInputs(tree))
       const reportType = reportAiTypeMap[option] || defaultReportAiType
 
       taskQuery(this.userId)
@@ -1219,8 +1259,7 @@ export default {
     /**
      * 报告附加参数：
      *   - 代表团/承办单位：接口只接受显示名，另一侧传空串；
-     *   - 建议局摘报不在这里处理，它改的是 aiObj.type（见 reportAiTypeMap），
-     *     分析报告（type '2'/'3'）不传 zhaiyao_type。
+     *   - 模板区分走 aiObj.type（见 reportAiTypeMap），分析报告（type '2'/'3'）不传 zhaiyao_type。
      */
     buildUnitParam(option, payload) {
       const extraParam = { delegation: '', cbdw: '' }
@@ -1634,17 +1673,31 @@ export default {
     openTagSearch(item) {
       if (!this.isSuggestionDatabase) return
       if (!item || item.id === undefined || item.id === null) return
+      this.tagAssignBatch = false
       this.tagTargetRow = item
       this.tagAssignVisible = true
     },
-    /** 标签弹框保存：按当前行记录标签数据，并把当前行选中 */
-    onTagSave(tags) {
-      const row = this.tagTargetRow
-      if (!row) return
-      const payload = tags || {}
-      const rowId = row.id
-      const savedItem = {
-        rowId,
+    /** 点击「批量标签」：勾选多条数据后打开标签弹框，保存后统一打入标签 */
+    openBatchTagAssign() {
+      if (!this.isSuggestionDatabase || this.tagSaving) return
+      if (!this.selectedRows.length) {
+        this.showAlert('请先勾选要打标签的数据')
+        return
+      }
+      this.tagAssignBatch = true
+      this.tagTargetRow = null
+      this.tagAssignVisible = true
+    },
+    /** 关闭标签弹框并清理当前目标状态 */
+    closeTagAssign() {
+      this.tagAssignVisible = false
+      this.tagTargetRow = null
+      this.tagAssignBatch = false
+    },
+    /** 按行与弹框载荷构造一条待保存标签记录 */
+    buildTagSaveItem(row, payload) {
+      return {
+        rowId: row.id,
         taskId: row.taskId !== undefined && row.taskId !== null ? row.taskId : '',
         adviceId: row.uniqueId !== undefined && row.uniqueId !== null ? row.uniqueId : '',
         type: payload.type,
@@ -1653,21 +1706,51 @@ export default {
         tag3: payload.tag3 || '',
         date: this.formatTagDate()
       }
-      this.tagSaveMap = { ...this.tagSaveMap, [rowId]: savedItem }
-      // 同步到当前行，后续再次打开标签弹框（tagSaveMap 清空后）也能回显最新标签
+    },
+    /** 把保存后的标签同步到行数据，便于再次打开弹框回显 */
+    syncRowTag(row, savedItem) {
       row.type = savedItem.type
       row.tag1 = savedItem.tag1
       row.tag2 = savedItem.tag2
       row.tag3 = savedItem.tag3
+    },
+    /** 标签弹框保存：单行记录标签并选中当前行；批量则写入所有勾选行后直接调用打入标签 */
+    onTagSave(tags) {
+      const payload = tags || {}
+      if (this.tagAssignBatch) {
+        const rows = this.selectedRows
+        if (!rows.length) {
+          this.closeTagAssign()
+          return
+        }
+        const nextMap = { ...this.tagSaveMap }
+        rows.forEach(row => {
+          const savedItem = this.buildTagSaveItem(row, payload)
+          nextMap[row.id] = savedItem
+          this.syncRowTag(row, savedItem)
+        })
+        this.tagSaveMap = nextMap
+        if (Array.isArray(payload.treeData)) {
+          this.tagCategoryTree = payload.treeData
+        }
+        this.closeTagAssign()
+        // 保存后直接调用「打入标签」
+        this.submitTagTask()
+        return
+      }
+      const row = this.tagTargetRow
+      if (!row) return
+      const savedItem = this.buildTagSaveItem(row, payload)
+      this.tagSaveMap = { ...this.tagSaveMap, [row.id]: savedItem }
+      this.syncRowTag(row, savedItem)
       if (Array.isArray(payload.treeData)) {
         this.tagCategoryTree = payload.treeData
       }
       // 保存后选中当前数据
-      if (!this.selectedIds.includes(rowId)) {
-        this.onUpdateSelectedIds([...this.selectedIds, rowId])
+      if (!this.selectedIds.includes(row.id)) {
+        this.onUpdateSelectedIds([...this.selectedIds, row.id])
       }
-      this.tagAssignVisible = false
-      this.tagTargetRow = null
+      this.closeTagAssign()
     },
     /** 当前登录用户名 */
     resolveUserName() {
@@ -1689,13 +1772,14 @@ export default {
       const savedItems = this.selectedIds
         .map(id => this.tagSaveMap[id])
         .filter(Boolean)
+      // date 统一取点击「打入标签」时的当前时间，避免使用旧的/空的时间
+      const submitDate = this.formatTagDate()
       const list = savedItems.map(item => ({
         adviceId: item.adviceId,
         type: item.type,
         tag1: item.tag1,
         tag2: item.tag2,
-        tag3: item.tag3,
-        date: item.date
+        tag3: item.tag3
       }))
       if (!list.length) {
         this.showAlert('请先对选中的数据通过操作列「标签」保存标签')
@@ -1717,6 +1801,7 @@ export default {
       const params = {
         userName: this.resolveUserName(),
         taskId,
+        date: submitDate,
         treeData: this.tagCategoryTree || [],
         list
       }

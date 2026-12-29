@@ -1637,3 +1637,64 @@
 - 接收时间：2026-12-24 10:26:16
 - 处理状态：已完成
 - 执行说明：确认该复现路径与上一轮修复的根因完全一致：首次选中走请求设置 FileIdCurrent，清除走 loadOutlineTree('') 置空，再次选中同一文件命中 outlineTreeCache 跳过请求且未恢复 FileIdCurrent，导致 important_file.file 为空；上一轮修改已将缓存改为 { tree, fileId } 并在命中时恢复，无需额外改动。
+### 14:48:50
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TagAssignModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 排查问题，在打入标签的时候，date传参，将当前的时间传过去，目前参数是空值； 打入标签右侧增加批量标签按钮；该功能是选中多个数据后，点击这个，弹出标签弹框；点击下方的保存后，直接调用打入标签；实现给多个数据同时打标签；标签的第三个tab，建议分类只有选中的状态，不能再有点击选中的行为
+- 接收时间：2026-12-24 14:48:50
+- 处理状态：已完成
+- 执行说明：① AdviceClusterRight.submitTagTask 提交时统一用当前时间 formatTagDate() 生成 list 各项 date，不再依赖保存弹框时写入的旧值；② 操作栏「打入标签」右侧新增「批量标签」按钮（仅建议库，未勾选时禁用），点击进入弹框批量模式，保存时给所有勾选行写入标签（buildTagSaveItem/syncRowTag）并直接调用 submitTagTask 完成批量打入标签，弹框来源行取第一条勾选行供建议分类查询，批量不回显旧标签；③ TagAssignModal 建议分类树移除 highlight-current，并屏蔽 hover/focus 背景与可点击光标，仅保留 getJyfxByBm 匹配项的选中高亮状态，点击不再切换选中。eslint 通过。
+
+## 2026-12-28
+### 10:03:40
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 首先，先梳理下现在生成汇总要点的时间、一次性生成报告的时间、通过汇总要点生成报告的时间，都是怎么算的；
+- 接收时间：2026-12-28 10:03:40
+- 处理状态：处理中
+### 10:37:55
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\police\index.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 需要增加一个人大数据库，国家规章库的右侧；这个展示的界面与接口中央文件是一致的，唯一的区别是database是004；
+- 接收时间：2026-12-28 10:37:55
+- 处理状态：处理中
+### 11:22:05
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\police\index.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 增加了之后 当前的有四个选项了，宽度不够用了；将人大数据库换行展示，放在中央文件下面；
+- 接收时间：2026-12-28 11:22:05
+- 处理状态：处理中
+### 14:28:25
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterRight.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 另外关于现在的上传模板之后，到生成报告时；有好多的功能都是凌乱的；比如存在汇总要点、十五五报告的汇总要点；分析报告 ：分为两大类，第一类是直接通过建议文件生成报告，第二类是通过汇总要点生成报告；而且每个下面还涉及到不同的；目前生成报告中去掉建议局模板；新增直接生成十五五的报告选项； 将这些都罗列出来，以及要解决的方案 是什么？梳理一下解决方案的逻辑
+- 接收时间：2026-12-28 14:28:25
+- 处理状态：处理中
+### 16:09:02
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\TaskQueueModal.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 1、aiObj传的值是 sww，qdNeedObj 带 zhaiyao_type='sww'、preset_subtopics是空值 2、对应的按新版的逻辑更改 3、直接十五五报告所有来源库都可用 4、重构后还是默认第一个汇总项 5、两个模板 store，直接合并成一份，避免「上传模板后又在生成报告里保存目录，再次打开却还是旧树」的问题；先按照这样修改一份；
+- 接收时间：2026-12-28 16:09:02
+- 处理状态：处理中
+### 17:03:26
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\report\reportOptions.js in the IDE. This may or may not be related to the current task.</ide_opened_file> 撤销本次修改
+- 接收时间：2026-12-28 17:03:26
+- 处理状态：处理中
+### 17:10:38
+- 原始提示词：删除建议局摘报这一项，在输出分析报告中 新增十五五生成报告这一项；同时需要注意的是，当点击的汇总要点是十五五报告的时候，输出分析报告中的十五五报告才展示，；可以点击直接生成十五五报告；梳理修改的逻辑；
+- 接收时间：2026-12-28 17:10:38
+- 处理状态：处理中
+### 17:20:21
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 十五五报告 有两种情况 一种是直接点击生成的；第二种是点击十五五汇总要点来生成的；当选中十五五报告的选项时，左侧区域 和选中汇总要点的十五五是一样都要禁用的；
+- 接收时间：2026-12-28 17:20:21
+- 处理状态：处理中
+
+## 2026-12-29
+### 10:02:14
+- 原始提示词：<ide_selection>The user selected the lines 803 to 804 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: submitStudyFile(file) {       const words = this.studyWords  This may or may not be related to the current task.</ide_selection> submitStudyFile(file) {       const words = this.studyWords  获取到的换行数据words，改为数组；
+- 接收时间：2026-12-29 10:02:14
+- 处理状态：处理中
+### 10:10:51
+- 原始提示词：<ide_selection>The user selected the lines 805 to 805 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: const words = splitKeywords(this.studyWords)  This may or may not be related to the current task.</ide_selection> const words = splitKeywords(this.studyWords)  这里是要处理为数组的，当前的处理不满足
+- 接收时间：2026-12-29 10:10:51
+- 处理状态：处理中
+### 10:31:03
+- 原始提示词：<ide_selection>The user selected the lines 1030 to 1030 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: 重要文件  This may or may not be related to the current task.</ide_selection> 重要文件获取的文件名称，接口返回的数据，args去掉后缀名
+- 接收时间：2026-12-29 10:31:03
+- 处理状态：处理中
+### 14:18:25
+- 原始提示词：<ide_opened_file>The user opened the file d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue in the IDE. This may or may not be related to the current task.</ide_opened_file> 有这么一个需求，上传分类模板 和 上传分类学习资料按钮的下方分别加一个模板下载；分别对应的名称是public下的文档目录解析上传模板.docx和学习资料上传模板.docx这两个文件；点击可以直接下载；这里需要考虑的是加了这个模板下载之后，下方的输入框需要占位置；看如何排布比较友好；
+- 接收时间：2026-12-29 14:18:25
+- 处理状态：处理中
+### 14:25:26
+- 原始提示词：<ide_selection>The user selected the lines 35 to 35 from d:\CSC\RD\search_web\src\views\adviceSearch\components\AdviceClusterLeft.vue: 构建分析的分类体系  This may or may not be related to the current task.</ide_selection> 构建分析的分类体系 当前向上移动一点，导致左侧的红色线框 发生偏移了；需要调整
+- 接收时间：2026-12-29 14:25:26
+- 处理状态：处理中

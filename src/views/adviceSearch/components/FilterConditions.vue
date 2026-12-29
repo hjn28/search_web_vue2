@@ -733,7 +733,9 @@ export default {
     normalizeVitalFileRow(row) {
       if (!row || typeof row !== 'object') return null
       if (Number(row.type) !== 1) return null
-      const label = String(row.arg || '').trim()
+      const rawLabel = String(row.arg || '').trim()
+      // 接口返回的文件名（arg）去掉后缀名展示
+      const label = rawLabel.replace(/\.[^./\\]+$/, '') || rawLabel
       const rawResult = row.result === undefined || row.result === null ? '' : String(row.result).trim()
       if (!label || !rawResult) return null
       return { value: rawResult, label, status: row.status }
