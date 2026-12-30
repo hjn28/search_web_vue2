@@ -12,6 +12,16 @@ const routes = [
     name: 'adviceCluster',
     component: () => import('../views/adviceSearch/adviceCluster.vue')
   },
+  // 本地数据测试页：粘贴汇总要点/分析报告原始 JSON 后渲染到原界面
+  {
+    path: '/localDataTest',
+    name: 'localDataTest',
+    component: () => import('../views/adviceSearch/localDataTest.vue')
+  },
+  {
+    path: '/localZhaiyaoData',
+    redirect: '/localDataTest'
+  },
   // police searchDetail 是法律法规库对应的路由
   {
     path: '/police',

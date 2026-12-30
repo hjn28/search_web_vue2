@@ -300,6 +300,7 @@ import * as echarts from 'echarts'
 import ReportBuilder from '../../../utils/classes/ReportBuilder'
 import TreeHelper from '../../../utils/classes/TreeHelper'
 import EditableReportStore from '../utils/EditableReportStore'
+import { consumePendingLocalTestPayload } from '../utils/localTestPayload'
 import { mapState, mapGetters } from 'vuex'
 import { TEMPLATE_MODAL_MODE, VIEW_MODE } from '../../../store/modules/adviceCluster'
 import '../../../utils/congressSession'
@@ -622,6 +623,11 @@ export default {
       this.userId = userInfo?.userId || '1234'
     } catch (_) {
       this.userId = '1234'
+    }
+    // 本地数据测试页跳转过来时，渲染待展示的汇总要点/分析报告数据
+    const pendingLocalTest = consumePendingLocalTestPayload()
+    if (pendingLocalTest) {
+      this.$nextTick(() => this.renderLocalTestData(pendingLocalTest))
     }
   },
   beforeDestroy() {
@@ -1828,10 +1834,31 @@ export default {
     },
 
     /* ==================== 开发调试 ==================== */
+    /**
+     * 渲染本地测试页传入的数据：
+     *   - summary：汇总要点，走 handleZhaiyaoResult 规范化后渲染 SummaryReportView
+     *   - report ：分析报告，走 showLocalReport 渲染 OverviewReportView
+     */
+    renderLocalTestData(payload) {
+      if (!payload || !Array.isArray(payload.data) || !payload.data.length) return
+      const data = payload.data
+      this.taskQueueVisible = false
+      this.$store.commit('adviceCluster/CLEAR_CITATION')
+      this.jljgzsData = data
+      if (payload.type === 'report') {
+        this.showLocalReport(data)
+      } else {
+        this.handleZhaiyaoResult(data)
+      }
+    },
+    /** 用本地数据直接渲染分析报告视图，跳过编辑数据接口 */
     showLocalReport(data) {
       this.jljgzsData = Array.isArray(data) ? data : []
       this.currentTaskId = ''
+      this.zsbgEditMode = false
+      this.zsbgLocalEdits = {}
       this.currentSummaryType = summaryType.report
+      this.$store.commit('adviceCluster/CLEAR_CITATION')
       this.$store.commit('adviceCluster/SET_VIEW_MODE', VIEW_MODE.summary)
       this.renderZsbgTree(this.jljgzsData, true)
     }
