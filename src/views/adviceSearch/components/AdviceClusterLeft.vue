@@ -439,7 +439,12 @@ export default {
       importantUploading: false,
       importantSelectedFile: null,
       importantFileContent: '',
-      importantContentLoading: false
+      importantContentLoading: false,
+
+      /* ---- 添加检索条件：npc_web 弹框已打开，点击「开始检索」时需先调用其「开始查询」 ---- */
+      adviseSearchReady: false,
+      /* ---- 弹框内保存状态：点击【保存】为 true，点击【清除条件】或重新打开弹框为 false ---- */
+      adviseSearchSaved: false
     }
   },
   computed: {
@@ -586,7 +591,7 @@ export default {
     this.userId = getUserId()
     this.fetchSources()
     this.fetchImportantFiles()
-    // 接收 npc_web 原系统搜索查询弹框回传的数据
+    // 接收 npc_web 添加检索条件弹框回传的数据
     window.addEventListener('message', this.onAdviseSearchMessage)
   },
   beforeDestroy() {
@@ -703,18 +708,26 @@ export default {
       if (filters) filters.onReset()
       else this.resetLeftFilters()
     },
-    /** 底部固定按钮：开始检索（overrides 仅供原系统搜索查询临时覆盖 session/bh） */
+    /** 底部固定按钮：开始检索（overrides 仅供添加检索条件临时覆盖 session/bh） */
     searchWithFilters(overrides = {}) {
+      // 添加检索条件且已点击【保存】（状态 true）：点击「开始检索」时先通知 npc_web 调用弹框的
+      // 「开始查询」(doSearch)，等原系统查询结果回传（onAdviseSearchMessage）后再带着 session/bh 继续开始检索；
+      // 状态为 false（未保存/已点击清除条件）时，只执行单独的开始检索
+      if ((!overrides || !overrides.fromAdviseSearch) && this.adviseSearchSaved &&
+        window.parent && window.parent !== window) {
+        window.parent.postMessage({ channel: 'npcAdviseSearch', type: 'search' }, '*')
+        return
+      }
       this.syncManualCategoryDirectory()
       this.$nextTick(() => {
         const filters = this.$refs.filterConditions
         if (filters) filters.onSearch(overrides)
       })
     },
-    /** 左侧顶部按钮：原系统搜索查询（通知 npc_web 弹出建议检索条件弹框） */
+    /** 左侧顶部按钮：添加检索条件（通知 npc_web 弹出建议检索条件弹框） */
     openAdviseSearchDialog() {
       if (window.parent === window) {
-        this.showAlert('请在代表系统内使用原系统搜索查询')
+        this.showAlert('请在代表系统内使用添加检索条件')
         return
       }
       window.parent.postMessage({ channel: 'npcAdviseSearch', type: 'open' }, '*')
@@ -722,7 +735,19 @@ export default {
     /** 接收 npc_web 弹框回传的数据：{ total, list:[{jyId,ynbh,jybh,jcId,jc}], searchArgs } */
     onAdviseSearchMessage(evt) {
       const d = evt.data || {}
-      if (!d || d.channel !== 'npcAdviseSearch' || d.type !== 'searchResult') return
+      if (!d || d.channel !== 'npcAdviseSearch') return
+      // npc_web 建议检索弹框已打开：保存状态由弹框内【保存】/【清除条件】决定，默认 false
+      if (d.type === 'opened') {
+        this.adviseSearchReady = true
+        this.adviseSearchSaved = !!(d.data && d.data.saved)
+        return
+      }
+      // 弹框内点击【保存】-> true；点击【清除条件】-> false
+      if (d.type === 'saved') {
+        this.adviseSearchSaved = !!(d.data && d.data.saved)
+        return
+      }
+      if (d.type !== 'searchResult') return
       const list = d.data && Array.isArray(d.data.list) ? d.data.list : []
       const filters = this.$refs.filterConditions
       if (!filters || !list.length) return
@@ -744,7 +769,8 @@ export default {
         session: sessions,
         bh: bhs,
         page: 1,
-        page_size: pagination.page_size || 15
+        page_size: pagination.page_size || 15,
+        fromAdviseSearch: true
       })
     },
     /** 手工分类体系每次检索都同步为目录结构，不影响上传模板模式 */

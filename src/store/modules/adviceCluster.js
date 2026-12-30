@@ -596,7 +596,7 @@ export default {
 
     /**
      * 切换分页 / 每页条数：复用最近一次检索条件重新请求 search2（携带 page、page_size），
-     * 原系统搜索查询的 session(jcId) 与 bh(jybh) 会在翻页时一直保留。
+     * 添加检索条件的 session(jcId) 与 bh(jybh) 会在翻页时一直保留。
      * 分页总数 total 取接口返回值，用于计算页码数与「共多少条」展示。
      */
     fetchClusterPage({ state, commit }, { page, pageSize }) {

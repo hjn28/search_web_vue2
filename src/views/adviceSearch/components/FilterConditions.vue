@@ -13,13 +13,13 @@
             >
               标签检索
             </button>
-            <!-- 原系统搜索查询：仅来源库选中建议库时展示在右上角 -->
+            <!-- 添加检索条件：仅来源库选中建议库时展示在右上角 -->
             <button
               type="button"
               class="btn btn-outline btn-sm"
               @click="$emit('advise-search')"
             >
-              原系统搜索查询
+              添加检索条件
             </button>
           </div>
           <!-- <div v-if="showHeaderActions" class="section-actions">
@@ -1091,7 +1091,7 @@ export default {
     /* ==================== 交互事件 ==================== */
     /**
      * 组装检索参数并通知父组件发起检索。
-     * overrides 仅用于原系统搜索查询：可临时覆盖 session（jcId 数组）与 bh（jybh 数组），
+     * overrides 仅用于添加检索条件：可临时覆盖 session（jcId 数组）与 bh（jybh 数组），
      * 不修改左侧表单值；主动点击「开始检索」时不传 overrides，沿用表单原有的 session/bh。
      */
     onSearch(overrides = {}) {

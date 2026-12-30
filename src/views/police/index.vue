@@ -15,11 +15,11 @@
             <input type="radio" :checked="isCheckGjgzk" @change="changeCheck(3)" class="inpCheck" />国家规章库
           </label>
         </div>
-        <div class="title-row">
+        <!-- <div class="title-row">
           <label class="title2">
             <input type="radio" :checked="isCheckRdsjk" @change="changeCheck(4)" class="inpCheck" />人大数据库
           </label>
-        </div>
+        </div> -->
       </div>
 
       <div class="themTitle">{{ themTitle }}</div>

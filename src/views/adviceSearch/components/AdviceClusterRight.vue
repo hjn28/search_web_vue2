@@ -1090,12 +1090,13 @@ export default {
     submitSummaryGenerate(option, tree, selected, payload) {
       const zhaiyaoType = summaryZhaiyaoTypeMap[option] || ''
       const word = Array.from(new Set(TreeHelper.collectLeafNames(tree)))
+      const allUniqueIds = this.collectSelectedUniqueIds(selected)
       const qdNeedObj = tree.length
-        ? { words: word, tree, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 3) }
-        : { words: word, zhaiyao_type: zhaiyaoType, time: this.estimateTaskTime(selected.length, 4) }
+        ? { words: word, tree, zhaiyao_type: zhaiyaoType, all_uniqueIds: allUniqueIds, time: this.estimateTaskTime(selected.length, 3) }
+        : { words: word, zhaiyao_type: zhaiyaoType, all_uniqueIds: allUniqueIds, time: this.estimateTaskTime(selected.length, 4) }
       const aiObj = {
         word,
-        all_uniqueIds: this.collectSelectedUniqueIds(selected),
+        all_uniqueIds: allUniqueIds,
         zhaiyao_type: zhaiyaoType,
         ...this.taskAiParams
       }
@@ -1133,9 +1134,10 @@ export default {
     submitReportGenerate(option, payload, tree, selected) {
       const words = TreeHelper.collectNodeNames(tree)
       const isFifteenFive = option === ReportOption.reportFifteenFive
+      const allUniqueIds = this.collectSelectedUniqueIds(selected)
       const qdNeedObj = tree.length
-        ? { words, tree, time: this.estimateTaskTime(selected.length, 8) }
-        : { words, time: this.estimateTaskTime(selected.length, 10) }
+        ? { words, tree, all_uniqueIds: allUniqueIds, time: this.estimateTaskTime(selected.length, 8) }
+        : { words, all_uniqueIds: allUniqueIds, time: this.estimateTaskTime(selected.length, 10) }
       if (isFifteenFive) qdNeedObj.zhaiyao_type = 'sww'
       const extraParam = this.buildUnitParam(option, payload)
       const presetSubtopics = isFifteenFive
@@ -1153,7 +1155,7 @@ export default {
           return searchZFZhaiyao({
             userId: this.userId,
             aiObj: {
-              all_uniqueIds: this.collectSelectedUniqueIds(selected),
+              all_uniqueIds: allUniqueIds,
               preset_subtopics: presetSubtopics,
               type: reportType,
               ...extraParam,
@@ -1174,9 +1176,13 @@ export default {
     submitTaskReportGenerate(option, payload, tree) {
       const recordCount = this.jljgzsData.length
       const isFifteenFive = option === ReportOption.reportFifteenFive
+      // 沿用所查看汇总要点的数据快照中的 all_uniqueIds
+      const sourceAllUniqueIds = this.taskQueueQdNeedObj && Array.isArray(this.taskQueueQdNeedObj.all_uniqueIds)
+        ? this.taskQueueQdNeedObj.all_uniqueIds
+        : []
       const qdNeedObj = tree.length
-        ? { words: TreeHelper.collectNodeNames(tree), tree, time: this.estimateTaskTime(recordCount, 4) }
-        : { words: this.lastReportWords, time: this.estimateTaskTime(recordCount, 5) }
+        ? { words: TreeHelper.collectNodeNames(tree), tree, all_uniqueIds: sourceAllUniqueIds, time: this.estimateTaskTime(recordCount, 4) }
+        : { words: this.lastReportWords, all_uniqueIds: sourceAllUniqueIds, time: this.estimateTaskTime(recordCount, 5) }
       // 十五五报告：任务快照标记十五五，便于队列展示与后续识别
       if (isFifteenFive) qdNeedObj.zhaiyao_type = 'sww'
       const extraParam = this.buildUnitParam(option, payload)
